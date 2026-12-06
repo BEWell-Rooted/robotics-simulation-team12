@@ -1,0 +1,19 @@
+# 로컬 전용 문서
+docs/course/
+docs/handoff_*.md
+docs/STATE.md
+docs/env/
+docs/run_logs/
+# 데이터셋·체크포인트·영상은 git 에 넣지 않는다
+datasets/
+checkpoints/
+*.safetensors
+*.pt
+*.pth
+*.ckpt
+*.npz
+*.parquet
+*.mp4
+!reports/assets/*.mp4
+!submission/**/*.mp4
+__pycache__/
