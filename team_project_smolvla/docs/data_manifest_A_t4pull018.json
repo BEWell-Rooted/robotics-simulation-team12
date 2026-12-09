@@ -1,0 +1,99 @@
+{
+ "condition": "A_t4pull018",
+ "total_demos": 500,
+ "merged": "~/datasets/vla_lab_exp/A_t4pull018/merged/RBY1-T1-T10-Oracle",
+ "num_frames": 188852,
+ "tasks": {
+  "T1": {
+   "demos": 50,
+   "attempts": 52,
+   "seed_range": [
+    0,
+    51
+   ],
+   "source": "~/datasets/vla_lab/T1/oracle_raw"
+  },
+  "T2": {
+   "demos": 50,
+   "attempts": 50,
+   "seed_range": [
+    0,
+    49
+   ],
+   "source": "~/datasets/vla_lab/T2/oracle_raw"
+  },
+  "T3": {
+   "demos": 50,
+   "attempts": 54,
+   "seed_range": [
+    0,
+    53
+   ],
+   "source": "~/datasets/vla_lab/T3/oracle_raw"
+  },
+  "T4": {
+   "demos": 50,
+   "attempts": 50,
+   "seed_range": [
+    0,
+    49
+   ],
+   "source": "~/datasets/vla_lab_exp/A_t4pull018/T4/oracle_raw"
+  },
+  "T5": {
+   "demos": 50,
+   "attempts": 50,
+   "seed_range": [
+    0,
+    49
+   ],
+   "source": "~/datasets/vla_lab/T5/oracle_raw"
+  },
+  "T6": {
+   "demos": 50,
+   "attempts": 50,
+   "seed_range": [
+    0,
+    49
+   ],
+   "source": "~/datasets/vla_lab/T6/oracle_raw"
+  },
+  "T7": {
+   "demos": 50,
+   "attempts": 50,
+   "seed_range": [
+    0,
+    49
+   ],
+   "source": "~/datasets/vla_lab/T7/oracle_raw"
+  },
+  "T8": {
+   "demos": 50,
+   "attempts": 50,
+   "seed_range": [
+    0,
+    49
+   ],
+   "source": "~/datasets/vla_lab/T8/oracle_raw"
+  },
+  "T9": {
+   "demos": 50,
+   "attempts": 52,
+   "seed_range": [
+    0,
+    51
+   ],
+   "source": "~/datasets/vla_lab/T9/oracle_raw"
+  },
+  "T10": {
+   "demos": 50,
+   "attempts": 50,
+   "seed_range": [
+    0,
+    49
+   ],
+   "source": "~/datasets/vla_lab/T10/oracle_raw"
+  }
+ },
+ "note": "12/10 결과 보고서 작성 때 수집 요약(oracle_summary.json)에서 사후 작성. 시범 수는 병합 폴더 meta/info.json 의 total_episodes 와 대조함."
+}
