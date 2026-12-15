@@ -98,10 +98,11 @@ def title(slide, t, sub=None, dark=False):
             name="부제")
 
 
-def footer(slide, n, dark=False):
+def footer(slide, n=None, dark=False):
+    """쪽 번호는 실제 장 순서로 매긴다 (n 은 예전 호출 호환용, 쓰지 않음)."""
     txt(slide, 0.6, 7.0, 8, 0.3, "12조 · RB-Y1 SmolVLA 성공률 향상 연구", size=10,
         color=RGBColor(0x8C, 0x97, 0xA1) if dark else GRAY)
-    txt(slide, 11.9, 7.0, 0.85, 0.3, str(n), size=10, align=PP_ALIGN.RIGHT,
+    txt(slide, 11.9, 7.0, 0.85, 0.3, str(len(prs.slides)), size=10, align=PP_ALIGN.RIGHT,
         color=RGBColor(0x8C, 0x97, 0xA1) if dark else GRAY)
 
 
@@ -262,6 +263,40 @@ txt(s, 6.55, 1.95 + pic.height / 914400 + 0.1, 6.2, 0.9,
     [[("닫기 명령 순간 손끝(점)과 물체 중심(+). ", {"bold": True}),
       ("작은 물체는 2cm 안이어야 잡히는데, 놓친 시도(회색)는 4~5cm 어긋나 있다.", {})]], size=13)
 footer(s, 3)
+
+# ---------------------------------------------------------------- 3a·3b 실패 장면 영상 (기준 모델)
+def failure_gallery(head, sub, clips, note):
+    s = new_slide()
+    title(s, head, sub)
+    W = 3.95
+    for i, (mp4, task, stage, fact) in enumerate(clips):
+        x = 0.6 + i * (W + 0.15)
+        h = movie(s, ASSETS / mp4, x, 1.95, W, f"기준 {task} {stage} 실패 영상")
+        txt(s, x, 1.95 + h + 0.1, W, 0.4, [[(task, {"bold": True}), ("  ·  " + stage, {"color": WOOD, "bold": True})]],
+            size=14)
+        txt(s, x, 1.95 + h + 0.5, W, 0.8, fact, size=13, color=MUTED)
+    box(s, 0.6, 5.55, 12.15, 1.15, WOOD_T, name="장면 요약")
+    txt(s, 0.9, 5.65, 11.6, 0.95, note, size=15, anchor=MSO_ANCHOR.MIDDLE)
+    footer(s)
+
+
+tot_fail = sum(st.values())
+failure_gallery(
+    "파지 실패: 손이 물체를 밀기만 하고 들지 못한다",
+    f"기준 모델 실제 실패 영상 (공개 seed, 클릭하면 재생) · 파지 실패 {st['grasp']:.0f}회 = 실패의 {100 * st['grasp'] / tot_fail:.0f}%",
+    [("T1_failure_seed100001.mp4", "T1 그릇을 접시에", "파지", "그릇을 6cm 밀었지만 1.6cm밖에 들리지 않음 · seed 100001"),
+     ("T10_failure_seed100000.mp4", "T10 캔 두 개를 바구니에", "파지", "토마토 소스를 7cm 밀고 0.9cm만 들림 · seed 100000"),
+     ("T9_failure_seed100001.mp4", "T9 그릇을 아래 서랍에", "파지", "그릇을 4cm 밀고 1.4cm만 들림 · seed 100001")],
+    [[("세 장면 모두 손이 물체 옆에서 닫혀 물체를 민다. ", {"bold": True}),
+      ("닫힌 뒤에도 다시 잡지 않고 다음 동작(운반·놓기)으로 넘어간다 → 다음 장의 숫자로 확인", {})]])
+failure_gallery(
+    "운반·조작 실패: 들거나 열기는 하지만 끝까지 못 간다",
+    f"기준 모델 실제 실패 영상 (공개 seed) · 운반 {st['transport']:.0f}회 · 배치·조작 {st['place_manipulate']:.0f}회",
+    [("T8_failure_seed100002.mp4", "T8 그릇 쌓기", "운반", "가운데 그릇을 들었지만 목표에서 28.7cm 떨어진 곳에 놓음 · seed 100002"),
+     ("T4_failure_seed100000.mp4", "T4 위 서랍 열기", "조작", "서랍을 11.3cm 열고 멈춤 (성공 기준 11.5cm) · seed 100000"),
+     ("T6_failure_seed100000.mp4", "T6 스토브 켜기", "조작", "손잡이를 0.04 rad만 돌림 (성공 기준 0.35 rad) · seed 100000")],
+    [[("조작 실패는 방향은 맞지만 마지막 몇 cm·각도가 모자라다. ", {"bold": True}),
+      ("이 발표는 실패가 가장 많은 파지 단계에 집중한다", {})]])
 
 # ---------------------------------------------------------------- 4 진단 2
 s = new_slide()
