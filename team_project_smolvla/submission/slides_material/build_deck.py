@@ -924,10 +924,10 @@ T(s, L + 24, 820, CW - 48, 104,
 
 # ================================================================ 12 학습 쪽 개입 ② — FP32 · 10만 step
 s = new_slide("학습 쪽 개입 ② — FP32 정밀도 · 학습량 10만 step",
-              f"FP32 (준성): 2.5만 step 그대로 {JS['runs'][0]} / 500 · 10만 step (경한): {KH['runs'][0]} / 500 — 각자 PC에서 1회 평가",
+              f"FP32 (준성): 2.5만 step 그대로 {JS['runs'][0]} / 500 · 10만 step (경한): {KH['runs'][0]} / 500 — 각각 1회 평가",
               "오준성 보고서 12/13 · 전체 평가 12/15 · 김경한 보고서 12/14 · docs/log_1214.md · numbers.json",
               "[~40초] FP32(준성): 학습 대상 파라미터 약 1억 개와 AdamW 상태를 BF16에서 FP32로 바꿨다. BF16은 유효 비트가 8개뿐이라 작은 갱신이 "
-              "반올림으로 사라질 수 있다는 가설. 같은 2.5만 step에서 321/500, 파지 103 → 90, 배치·조작 76 → 46. 단, 준성 PC 1회이고 평가 로더를 "
+              "반올림으로 사라질 수 있다는 가설. 같은 2.5만 step에서 321/500, 파지 103 → 90, 배치·조작 76 → 46. 단, 평가 1회이고 평가 로더를 "
               "바꿔 쟀는지는 확인 중이다. 10만 step(경한): 2.5만 → 5만 → 10만으로 303 → 339 → 402. W · P도 10만 step이라 이 값이 비교 대상이다.")
 FW = 1000
 rule(s, L, TOP, FW)
@@ -939,7 +939,7 @@ rows3(L, TOP + 76, [("가설", "BF16의 유효 비트는 8개 (FP32 24개) — �
 ry = TOP + 236
 rect(s, L, ry, FW, 1, LINE)
 T(s, L, ry + 16, 380, 84, f"{JS['runs'][0]} / 500", size=56, color=ACC, font=MONO, anchor=MSO_ANCHOR.MIDDLE)
-T(s, L, ry + 104, 380, 76, [f"성공률 {100 * JS['runs'][0] / 500:.1f}% · 준성 PC 1회", f"Baseline {B['mean']:.1f} ± {B['sd']:.1f} (3회 평균)"],
+T(s, L, ry + 104, 380, 76, [f"성공률 {100 * JS['runs'][0] / 500:.1f}% · 평가 1회", f"Baseline {B['mean']:.1f} ± {B['sd']:.1f} (3회 평균)"],
   size=24, color=INK2, gap=2)
 bx0 = L + 404
 for j, (nm, k) in enumerate([("파지 실패", "grasp"), ("배치·조작 실패", "place_manipulate")]):
@@ -953,14 +953,14 @@ callout(s, L, TOP + 470, FW, 160, name="FP32 주의", color=AMBER, tint=AMBER_T)
 T(s, L + 32, TOP + 470, FW - 64, 160,
   [[("확인 중", {"bold": True, "color": AMBER, "size": 26})],
    "전체 평가를 '저장한 정밀도를 복원하는 평가 로더'로 쟀는지 확인하고 있다. 공식 평가(원본 로더)가 FP32 가중치를 BF16으로 읽으면 "
-   "효과가 달라질 수 있다. 준성 PC 1회 평가라, 우리 머신에서 3회 평균한 Baseline과는 머신도 다르다"],
+   "효과가 달라질 수 있다. 평가 1회이고, 3회 평균한 Baseline과는 평가 머신도 다르다"],
   size=24, color=INK2, anchor=MSO_ANCHOR.MIDDLE, gap=6)
 KX = L + FW + 64
 KW = R - KX
 rule(s, KX, TOP, KW)
 T(s, KX, TOP + 16, KW, 44, [[("학습량 10만 step", {"bold": True, "size": 30}), ("    김경한", {"color": MUTED})]], size=24)
 T(s, KX, TOP + 76, KW, 110, "2.5만 → 5만 → 10만 step. 학습률 감소 구간도 전체 step에 맞췄다. 나머지는 Baseline과 같다", size=24)
-T(s, KX, TOP + 200, KW, 36, "10 task 합계 / 500 · 경한 PC 1회", size=24, color=MUTED)
+T(s, KX, TOP + 200, KW, 36, "10 task 합계 / 500 · 평가 1회", size=24, color=MUTED)
 hbars(s, KX, TOP + 250, [{"label": "2.5만", "value": 303, "text": "303", "color": BAR},
                          {"label": "5만", "value": 339, "text": "339", "color": BAR2},
                          {"label": "10만", "value": KH["runs"][0], "text": str(KH["runs"][0]), "color": ACC, "bold": True,
@@ -979,15 +979,15 @@ s = new_slide("결과 2 — 학습 쪽 개입은 Baseline을 넘었다",
               (f"최종 모델 {FIN_NAME} {FIN['total']} / 500 — Baseline {B['mean']:.1f} ± {B['sd']:.1f}에서 {FIN['total'] - B['mean']:+.0f}회"
                if done else f"FP32 {JS['runs'][0]} · 10만 step {KH['runs'][0]} — W · P는 dell05에서 공식 평가 중"),
               "numbers.json · 오준성 평가 12/15 · 김경한 보고서 12/14 · dell05 공식 평가 (eval_*_100k_b)",
-              "[~40초] 10 task 합계. Baseline은 3회 평균, 나머지는 1회. FP32는 준성 PC, 10만 step은 경한 PC에서 쟀다(같은 Baseline이 PC에 따라 281~303). "
+              "[~40초] 10 task 합계. Baseline은 3회 평균, 나머지는 1회. FP32와 10만 step은 다른 머신에서 쟀다(같은 Baseline이 머신에 따라 281~303). "
               "W · P는 dell05에서 공식 스크립트로 평가. 최종 모델은 W · P 결과가 나오기 전에 정한 규칙(경한 10만 step · W · P 중 합계가 가장 높은 쪽)으로 "
               "골랐다.")
 T(s, L, TOP, 1000, 36, "10 task 합계 / 500 · Baseline은 3회 평균 ± 표준편차, 나머지는 평가 1회", size=24, color=MUTED)
 kfin = done and FINAL == "K"
 k_total = K_RES["total"] if K_RES else KH["runs"][0]
 rows = [{"label": "Baseline 2.5만 step", "value": B["mean"], "text": f"{B['mean']:.1f} ± {B['sd']:.1f}", "color": BAR},
-        {"label": "FP32 2.5만 (준성 PC)", "value": JS["runs"][0], "text": str(JS["runs"][0]), "color": BAR2},
-        {"label": RES.get("K_label", "10만 step (경한 · 재평가)") if K_RES else "10만 step (경한 PC)", "value": k_total,
+        {"label": "FP32 2.5만 step", "value": JS["runs"][0], "text": str(JS["runs"][0]), "color": BAR2},
+        {"label": RES.get("K_label", "10만 step (재평가)") if K_RES else "10만 step", "value": k_total,
          "text": str(k_total) + ("  ← 최종" if kfin else ""), "color": BLUE if kfin else BAR2, "bold": kfin,
          "vcolor": BLUE if kfin else INK}]
 for k, nm, r in (("W", "W 잡는 순간 가중 10만", W_RES), ("P", "P 자세 미리 맞히기 10만", P_RES)):
@@ -998,10 +998,10 @@ for k, nm, r in (("W", "W 잡는 순간 가중 10만", W_RES), ("P", "P 자세 �
     else:
         rows.append({"label": nm, "pending": True, "text": "dell05 평가 중"})
 y = hbars(s, L, TOP + 64, rows, label_w=340, max_w=440, vmax=500, bar_h=68, gap=32, value_w=260, size=26)
-T(s, L, y + 44, 1050, 80, "괄호 = 다른 PC에서 잰 값 (같은 Baseline이 PC에 따라 281~303). W · P는 dell05 (RTX 3090), 공식 스크립트",
+T(s, L, y + 44, 1050, 80, "FP32 · 10만 step은 다른 머신에서 잰 값 (같은 Baseline이 머신에 따라 281~303). W · P는 dell05 (RTX 3090), 공식 스크립트",
   size=24, color=MUTED)
 if done:
-    where = RES.get("final_where", "경한 PC 평가 1회" if (FINAL == "K" and not K_RES) else "dell05 공식 평가 1회차")
+    where = RES.get("final_where", "평가 1회" if (FINAL == "K" and not K_RES) else "dell05 공식 평가 1회차")
     callout(s, 1200, TOP, 608, 220, name="최종 모델", color=BLUE, tint=BLUE_T)
     T(s, 1232, TOP + 14, 560, 96, f"{FIN['total']} / 500", size=72, color=BLUE, font=MONO, anchor=MSO_ANCHOR.MIDDLE)
     T(s, 1232, TOP + 118, 560, 90, [[(f"최종 모델 = {FIN_NAME}", {"bold": True, "size": 26})], where], size=24, color=INK2, gap=4)
@@ -1033,8 +1033,8 @@ s = new_slide("어디가 나아졌나 — task별 성공과 실패 단계",
               "[~40초] 왼쪽: task별 성공 수. Baseline에서 낮았던 T3 · T7 · T10이 어떻게 변했는지 본다. 오른쪽: 실패 단계가 어떻게 변했는지 — "
               "실패 분석에서 표적으로 삼은 파지 단계가 줄었는지가 핵심이다. 경한 10만 step 모델은 단계별 값이 없어 합계와 task별 값만 있다.")
 series = [("Baseline 2.5만", [B["per_task_mean"][t] for t in TASKS], BAR),
-          ("FP32 (준성 PC)", [JS["per_task"][t] for t in TASKS], BAR2),
-          ("10만 step (경한 PC)", [(K_RES or KH)["per_task"][t] for t in TASKS], BLUE if kfin else INK2)]
+          ("FP32", [JS["per_task"][t] for t in TASKS], BAR2),
+          ("10만 step", [(K_RES or KH)["per_task"][t] for t in TASKS], BLUE if kfin else INK2)]
 if done and FINAL in ("W", "P"):
     series.append((f"최종 {FINAL} 10만", [FIN["per_task"][t] for t in TASKS], BLUE))
 T(s, L, TOP, 1040, 36, "task별 성공 수 / 50 · Baseline은 3회 평균", size=24, color=MUTED)
@@ -1082,8 +1082,8 @@ if FIN_ST:
 elif done:
     callout(s, tx, yy, tw, 210, name="단계 변화 요약", color=BLUE, tint=BLUE_T)
     T(s, tx + 32, yy, tw - 64, 210,
-      [[("파지 실패 111 → 58건 (경한 PC)", {"bold": True, "color": BLUE, "size": 30})],
-       "경한 보고서 12/14: 같은 PC의 Baseline 2.5만 step과 비교한 값. 10만 step 모델의 나머지 단계 값은 없다"],
+      [[("파지 실패 111 → 58건 (10만 step)", {"bold": True, "color": BLUE, "size": 30})],
+       "경한 보고서 12/14: 같은 머신의 Baseline 2.5만 step과 비교한 값. 10만 step 모델의 나머지 단계 값은 없다"],
       size=24, color=INK2, anchor=MSO_ANCHOR.MIDDLE, gap=8)
 else:
     callout(s, tx, yy, tw, 210, name="단계 변화 대기", color=AMBER, tint=AMBER_T)
@@ -1132,7 +1132,7 @@ s = new_slide("결론과 한계",
               "실패의 중심은 잡는 순간 — 시범이 아니라 학습 방식을 바꿔야 줄었다",
               "docs/log_1214.md · docs/prereg.md · numbers.json · 그림 출처: AtomicVLA (arXiv:2603.07648, CC BY 4.0)",
               "[~45초] 결론: 실패의 중심은 잡는 순간(영상보다 팔 자세를 따름), 시범 쪽 네 시도는 기각, 학습 쪽 개입은 Baseline을 넘음, 최종 모델은 미리 정한 규칙으로. "
-              "한계: 평가 1회 · 학습 seed 하나, PC가 다름(FP32는 평가 로더도 확인 중), 10만 step에서 학습량 효과와 방법 효과가 섞임, 배치·조작은 표적 밖. "
+              "한계: 평가 1회 · 학습 seed 하나, 평가 머신이 다름(FP32는 평가 로더도 확인 중), 10만 step에서 학습량 효과와 방법 효과가 섞임, 배치·조작은 표적 밖. "
               "향후 과제: W · P의 효과가 task마다 갈리는 경향이 보여(아직 중간값, 평가가 끝나면 같은 seed로 확인), 스킬별 전문가를 라우터가 고르는 "
               "MoE 행동 헤드를 한 가중치 안에 두는 것. 오른쪽 그림은 AtomicVLA의 구조로, 스킬 라우터가 스킬 전문가 하나를 고르고 공유 전문가와 합친다. "
               "이번에는 구조가 바뀌면 공식 평가 스크립트로 불러올 수 없고 시간이 부족해, 가장 가까운 W+P 동시 학습을 RTX 6000에서 돌리고 있다.")
@@ -1152,7 +1152,7 @@ if conc:  # results_final.json 이 결론 문장을 주면 본문만 바꾼다 (
     for i, c in enumerate(conc[:len(concl)]):
         concl[i] = (concl[i][0], c if isinstance(c, list) else [c])
 lims = [("평가 1회 · 학습 seed 하나", ["재평가하면 task마다", "최대 5회 차이"]),
-        ("PC가 다르다", ["FP32는 준성 PC", "10만 step은 경한 PC"]),
+        ("평가 머신이 다르다", ["FP32 · 10만 step은", "다른 머신에서 잰 값"]),
         ("학습량과 방법이 섞임", ["W · P도 10만 step", "같은 머신 비교가 남음"]),
         ("표적 밖", ["배치·조작 실패는", "다루지 않음"])]
 
