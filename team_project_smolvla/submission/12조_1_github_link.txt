@@ -1,7 +1,3 @@
-12조 (김경한 · 박형근 · 오준성) — 팀 프로젝트: RB-Y1 SmolVLA 성공률 향상
-GitHub: https://github.com/BEWell-Rooted/team12-rby1-smolvla  (제출 전용 레포)
-전체 작업 기록: https://github.com/BEWell-Rooted/robotics-simulation-team12/tree/main/team_project_smolvla
-commit: main 최신 (2026-12-15 제출 시점)
-최종 모델: W 파지 프레임 가중 학습 — lerobot/smolvla_base 에서 100,000 step, 그리퍼가 닫히기 전 50 step ~ 닫힌 뒤 10 step 프레임의 손실 ×3
-최종 모델 가중치: https://github.com/BEWell-Rooted/team12-rby1-smolvla/tree/main/models/W_graspweight3_100k/pretrained_model  (Git LFS, model.safetensors md5 80001f7fc23b54dbf210efe50bd3696a)
-평가 명령: 제출 레포의 EVAL.md (= 12조_2_eval_command.txt)
+12조 (김경한 · 박형근 · 오준성)
+GitHub: https://github.com/BEWell-Rooted/team12-rby1-smolvla
+최종 모델 가중치 (Git LFS): https://github.com/BEWell-Rooted/team12-rby1-smolvla/tree/main/models/W_graspweight3_100k/pretrained_model
