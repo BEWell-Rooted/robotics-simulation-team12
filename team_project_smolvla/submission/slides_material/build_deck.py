@@ -581,7 +581,7 @@ if W_RES and P_RES and FINAL in ("W", "P", "K"):
     FIN = {"W": W_RES, "P": P_RES,
            "K": K_RES or {"total": KH["runs"][0], "per_task": KH["per_task"], "stages": None}}[FINAL]
 FIN_ST = FIN.get("stages") if FIN else None  # 최종 모델의 실패 단계 (없을 수 있다)
-FIN_NAME = {"W": "W 잡는 순간 가중", "P": "P 잡을 자세 미리 맞히기", "K": "경한 10만 step"}.get(FINAL, "")
+FIN_NAME = {"W": "W 파지 프레임 가중 학습", "P": "P 파지 자세 예측 보조 학습", "K": "경한 10만 step"}.get(FINAL, "")
 FIN_TAG = {"W": "W", "P": "P", "K": "10만 step"}.get(FINAL, "")
 STAGES = [("approach", "접근"), ("grasp", "파지"), ("transport", "운반"), ("place_manipulate", "배치·조작"),
           ("timeout", "시간 초과")]
@@ -785,8 +785,8 @@ rows = [("겨냥한 원인", "조건", "바꾼 것 하나", "담당"),
         ("잡는 위치가 어긋난다", "R 잔차 RL · R′ 보정 궤적", "잡기 직전 손 위치를 RL 또는 참값으로 보정", "박형근"),
         ("학습이 덜 됐다", "학습량 10만 step", "2.5만 → 10만 step (학습률 감소 구간도 맞춤)", "김경한"),
         ("가중치 갱신이 반올림된다", "FP32", "학습 파라미터 · 옵티마이저 상태 BF16 → FP32", "오준성"),
-        ("잡는 순간 학습이 약하다", "W 잡는 순간 가중", "닫기 전후 표본의 손실 ×3 (10만 step)", "박형근"),
-        ("영상을 쓰지 않는다", "P 잡을 자세 미리 맞히기", "다음 닫기 때 팔 자세를 맞히는 보조 과제 (10만 step)", "박형근")]
+        ("잡는 순간 학습이 약하다", "W 파지 프레임 가중 학습", "닫기 전후 표본의 손실 ×3 (10만 step)", "박형근"),
+        ("영상을 쓰지 않는다", "P 파지 자세 예측 보조 학습", "다음 닫기 때 팔 자세를 맞히는 보조 과제 (10만 step)", "박형근")]
 y0, rh = TOP + 108, 62
 for i, r in enumerate(rows):
     y = y0 + i * rh
@@ -888,7 +888,7 @@ def rows3(x, y, items, lab_w=124):
 # ---- W
 x = L
 rule(s, x, TOP, CWD, color=BLUE)
-T(s, x, TOP + 16, CWD, 44, [[("W 잡는 순간 가중", {"bold": True, "color": BLUE, "size": 30}), ("    박형근", {"color": MUTED})]], size=24)
+T(s, x, TOP + 16, CWD, 44, [[("W 파지 프레임 가중 학습", {"bold": True, "color": BLUE, "size": 30}), ("    박형근", {"color": MUTED})]], size=24)
 rows3(x, TOP + 76, [("근거", "실패의 47%가 파지, 첫 닫기의 38%가 빗나간다 (분석 1 · 2). 승부처인 잡는 순간을 더 세게 배우게 한다", 72),
                     ("바꾼 것", "그리퍼가 닫히기 전 50 step(행동 묶음 길이)부터 닫힌 뒤 10 step까지, 그 사이 표본의 손실 ×3", 72)])
 yb = TOP + 290
@@ -907,7 +907,7 @@ rows3(x, TOP + 408, [("규모", "가중 표본은 전체 188,352 프레임의 21
 # ---- P
 x = L + CWD + 32
 rule(s, x, TOP, CWD, color=BLUE)
-T(s, x, TOP + 16, CWD, 44, [[("P 잡을 자세 미리 맞히기", {"bold": True, "color": BLUE, "size": 30}), ("    박형근", {"color": MUTED})]],
+T(s, x, TOP + 16, CWD, 44, [[("P 파지 자세 예측 보조 학습", {"bold": True, "color": BLUE, "size": 30}), ("    박형근", {"color": MUTED})]],
   size=24)
 rows3(x, TOP + 76, [("근거", "정책은 영상보다 팔 자세를 따른다 (분석 3). 팔 자세만으로는 풀 수 없는 문제를 함께 내서 영상을 쓰게 한다", 72),
                     ("바꾼 것", "'다음에 그리퍼가 닫힐 때의 팔 관절 − 지금 팔 관절'을 맞히는 보조 머리를 붙이고 그 오차 ×0.1을 손실에 더한다", 72)])
@@ -1012,13 +1012,13 @@ if interim:
     rect(s, L, y2 - 14, 1050, 1, LINE)
     T(s, L, y2, 1050, 36, f"같은 에피소드 {N_INT}회의 성공 수 · dell05 12/15 22:00 중간값", size=24, color=MUTED)
     rows2 = []
-    for k, nm in (("K", "10만 step"), ("W", "W 잡는 순간 가중 10만"), ("P", "P 자세 미리 맞히기 10만")):
+    for k, nm in (("K", "10만 step"), ("W", "W 파지 프레임 가중 10만"), ("P", "P 파지 자세 예측 10만")):
         fin = FINAL == k
         rows2.append({"label": nm, "value": SC[k], "text": f"{SC[k]} / {N_INT}" + ("  ← 최종" if fin else ""),
                       "color": BLUE if fin else BAR2, "bold": fin, "vcolor": BLUE if fin else INK})
     yend = hbars(s, L, y2 + 48, rows2, label_w=340, max_w=440, vmax=max(1, N_INT), bar_h=52, gap=20, value_w=300, size=26)
 else:
-    for k, nm, r in (("W", "W 잡는 순간 가중 10만", W_RES), ("P", "P 자세 미리 맞히기 10만", P_RES)):
+    for k, nm, r in (("W", "W 파지 프레임 가중 10만", W_RES), ("P", "P 파지 자세 예측 10만", P_RES)):
         if r:
             fin = done and FINAL == k
             rows.append({"label": nm, "value": r["total"], "text": str(r["total"]) + ("  ← 최종" if fin else ""),
