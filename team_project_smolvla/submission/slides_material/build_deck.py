@@ -51,6 +51,7 @@ BG, COVER, CARD, LINE, BAND = rgb("FAF6F0"), rgb("F3EDE4"), rgb("FFFDF9"), rgb("
 INK, INK2, MUTED, FAINT = rgb("241E19"), rgb("55493F"), rgb("756558"), rgb("9A8877")
 ACC, ACC_T, RED2 = rgb("7A2E2E"), rgb("F7E9E8"), rgb("B36A67")
 BAR, BAR2, BAR_L = rgb("B9AC9E"), rgb("9A8877"), rgb("E3D9CD")
+C_P, C_K = rgb("E0862A"), rgb("9C3F3C")  # P 주황 · 10만 step 적색 (W 는 BLUE, Baseline 은 BAR)
 BLUE, BLUE_T, SLATE, AMBER, AMBER_T = rgb("1F7FB8"), rgb("E6F0F6"), rgb("2E5163"), rgb("C98A3F"), rgb("FBF1E2")
 
 prs = Presentation()
@@ -385,13 +386,13 @@ def new_slide(title, msg, source, notes=None):
     T(s, L, 110, CW, 82, title, size=56, bold=True, font=SERIF, name="제목")
     T(s, L, 196, CW, 46, msg, size=30, color=ACC, name="한 줄 메시지")
     rect(s, L, 972, CW, 1, LINE)
-    T(s, L, 988, 1460, 36, source, size=24, color=FAINT, name="출처")
+    # 출처는 장에 싣지 않고 발표자 노트 끝에 적는다 (형근 12/15)
     NUMBERED.append(s)
     if CUR["sec"] is not None:
         SEC_OF[s.slide_id] = CUR["sec"]
         SEC_TITLES.setdefault(CUR["sec"], []).append(title)
-    if notes:
-        s.notes_slide.notes_text_frame.text = notes
+    if notes or source:
+        s.notes_slide.notes_text_frame.text = (notes or "") + (f"\n출처: {source}" if source else "")
     return s
 
 
@@ -600,7 +601,7 @@ T(s, 224, 268, 1472, 116, "RB-Y1 SmolVLA 성공률 향상 연구", size=80, bold
 T(s, 224, 400, 1472, 120, ["Baseline이 어디서, 왜 물체를 놓치는지 분석하고", "데모 쪽 · 학습 쪽 개입을 한 요인씩 검증했다"],
   size=38, bold=True, color=ACC, font=SERIF, name="표지 부제")
 roles = [("김경한", ["학습량 확장 (2.5만 → 10만 step)", "재계획 · 관절 상태 입력 분석", "관절 상태 잡음 실험"]),
-         ("박형근", ["팀 리드 · 실패 단계 분석", "데모 개입 실험 · 학습 개입 (W · P)", "평가 환경"]),
+         ("박형근", ["실패 단계 분석", "데모 개입 실험 · 학습 개입 (W · P)", "평가 환경"]),
          ("오준성", ["학습 정밀도 (FP32) 실험", "전체 평가와 실패 원인 집계"])]
 for i, (nm, rl) in enumerate(roles):
     x = 224 + i * (469 + 32)
@@ -790,11 +791,9 @@ rows = [("겨냥한 원인", "조건", "바꾼 것 하나", "담당"),
 y0, rh = TOP + 108, 62
 for i, r in enumerate(rows):
     y = y0 + i * rh
-    if i >= 6:
-        rect(s, L, y, CW, rh, BLUE_T)
     for j, ((cx, cw), v) in enumerate(zip(cols, r)):
         T(s, L + cx + 12, y, cw - 24, rh, v, size=24, anchor=MSO_ANCHOR.MIDDLE,
-          color=MUTED if i == 0 else (BLUE if (i >= 6 and j == 1) else INK), bold=(i > 0 and j == 1))
+          color=MUTED if i == 0 else INK, bold=(i > 0 and j == 1))
     rect(s, L, y + rh - 1, CW, 1, BAR if i == 0 else LINE)
 T(s, L, y0 + 8 * rh + 14, CW, 40, [[("판정  ", {"bold": True}),
                                     ("Baseline 3회 평균 ± 표준편차와 비교. 예측과 지지 · 기각 조건은 결과 전에 문서로 고정", {})]],
@@ -887,42 +886,57 @@ def rows3(x, y, items, lab_w=124):
 
 # ---- W
 x = L
-rule(s, x, TOP, CWD, color=BLUE)
-T(s, x, TOP + 16, CWD, 44, [[("W 파지 프레임 가중 학습", {"bold": True, "color": BLUE, "size": 30}), ("    박형근", {"color": MUTED})]], size=24)
+rule(s, x, TOP, CWD)
+T(s, x, TOP + 16, CWD, 44, [[("W 파지 프레임 가중 학습", {"bold": True, "size": 30}), ("    박형근", {"color": MUTED})]], size=24)
 rows3(x, TOP + 76, [("근거", "실패의 47%가 파지, 첫 닫기의 38%가 빗나간다 (분석 1 · 2). 성패가 갈리는 파지 순간의 손실 비중을 높인다", 72),
                     ("바꾼 것", "그리퍼가 닫히기 전 50 step(action chunk 길이)부터 닫힌 뒤 10 step까지, 그 구간 프레임의 손실 ×3", 72)])
-yb = TOP + 290
-T(s, x, yb - 44, 300, 36, "데모 하나 (모식도)", size=24, color=MUTED)
-T(s, x + 440, yb - 44, 210, 36, "그리퍼 닫힘", size=24, bold=True, align=PP_ALIGN.CENTER)
-rect(s, x, yb, CWD, 48, BAR_L, name="W 시간축")
-rect(s, x + 330, yb, 260, 48, BLUE, name="W 가중 구간")
-rect(s, x + 544, yb - 8, 3, 64, INK, name="W 닫힘 표시")
-T(s, x, yb, 330, 48, "손실 ×1", size=24, color=INK2, align=PP_ALIGN.CENTER, anchor=MSO_ANCHOR.MIDDLE)
-T(s, x + 330, yb, 214, 48, "손실 ×3", size=24, color=CARD, bold=True, align=PP_ALIGN.CENTER, anchor=MSO_ANCHOR.MIDDLE)
-T(s, x + 590, yb, CWD - 590, 48, "손실 ×1", size=24, color=INK2, align=PP_ALIGN.CENTER, anchor=MSO_ANCHOR.MIDDLE)
-T(s, x + 30, yb + 58, 300, 36, "닫기 50 step 전부터", size=24, color=BLUE, align=PP_ALIGN.RIGHT)
-T(s, x + 590, yb + 58, 242, 36, "닫은 뒤 10 step까지", size=24, color=BLUE)
-rows3(x, TOP + 408, [("규모", "가중 프레임은 전체 188,352개의 21.8% (닫힘 700번). 가중 평균이라 전체 손실 크기는 그대로다", 72)])
+yb = TOP + 326
+T(s, x, yb - 46, 300, 36, "데모 하나 (모식도)", size=24, color=MUTED)
+T(s, x + 440, yb - 46, 210, 36, "그리퍼 닫힘", size=24, bold=True, align=PP_ALIGN.CENTER)
+rect(s, x, yb, CWD, 64, BAR_L, name="W 시간축")
+rect(s, x + 330, yb, 260, 64, ACC, name="W 가중 구간")
+rect(s, x + 544, yb - 8, 3, 80, INK, name="W 닫힘 표시")
+T(s, x, yb, 330, 64, "손실 ×1", size=24, color=INK2, align=PP_ALIGN.CENTER, anchor=MSO_ANCHOR.MIDDLE)
+T(s, x + 330, yb, 214, 64, "손실 ×3", size=26, color=CARD, bold=True, align=PP_ALIGN.CENTER, anchor=MSO_ANCHOR.MIDDLE)
+T(s, x + 590, yb, CWD - 590, 64, "손실 ×1", size=24, color=INK2, align=PP_ALIGN.CENTER, anchor=MSO_ANCHOR.MIDDLE)
+T(s, x + 30, yb + 74, 300, 36, "닫기 50 step 전부터", size=24, color=ACC, align=PP_ALIGN.RIGHT)
+T(s, x + 590, yb + 74, 242, 36, "닫은 뒤 10 step까지", size=24, color=ACC)
+rows3(x, TOP + 476, [("규모", "가중 프레임은 전체 188,352개의 21.8% (닫힘 700번). 가중 평균이라 전체 손실 크기는 그대로다", 72)])
 
 # ---- P
 x = L + CWD + 32
-rule(s, x, TOP, CWD, color=BLUE)
-T(s, x, TOP + 16, CWD, 44, [[("P 파지 자세 예측 보조 학습", {"bold": True, "color": BLUE, "size": 30}), ("    박형근", {"color": MUTED})]],
-  size=24)
+rule(s, x, TOP, CWD)
+T(s, x, TOP + 16, CWD, 44, [[("P 파지 자세 예측 보조 학습", {"bold": True, "size": 30}), ("    박형근", {"color": MUTED})]], size=24)
 rows3(x, TOP + 76, [("근거", "정책은 영상보다 관절 상태를 따른다 (분석 3). 관절 상태만으로는 풀 수 없는 보조 과제를 주어 영상을 쓰게 한다", 72),
-                    ("바꾼 것", "'다음 파지 시점의 팔 관절 − 현재 팔 관절'을 예측하는 보조 헤드를 붙이고, 그 오차 ×0.1을 손실에 더한다", 72)])
-yb = TOP + 262
-for (bx, bw, top, bot, tint) in [(0, 286, "action expert 출력", "720차원", CARD), (336, 160, "은닉층", "256", CARD),
-                                 (546, 286, "파지 시점 팔 관절 − 현재", "14차원", BLUE_T)]:
-    rect(s, x + bx, yb, bw, 104, tint, line=BLUE if tint is BLUE_T else LINE, name=f"P 보조 헤드 {top}")
-    T(s, x + bx, yb, bw, 104, [[(top, {"color": INK2})], [(bot, {"font": MONO, "size": 30, "color": BLUE if tint is BLUE_T else INK})]],
-      size=24, align=PP_ALIGN.CENTER, anchor=MSO_ANCHOR.MIDDLE, gap=2)
-for ax in (286, 496):
-    T(s, x + ax, yb, 50, 104, "→", size=36, color=MUTED, align=PP_ALIGN.CENTER, anchor=MSO_ANCHOR.MIDDLE)
-rows3(x, TOP + 408, [("규모", "보조 헤드 188,174 파라미터. 유효 프레임 38.3% (뒤에 닫힘이 남은 경우). 학습 때만 쓰고 저장 가중치에는 없어 "
-                             "공식 평가는 그대로다", 106)])
-rect(s, L, 820, CW, 104, BAND, name="W P 공통 설정")
-T(s, L + 24, 820, CW - 48, 104,
+                    ("바꾼 것", "다음 파지 시점까지의 팔 관절 변화를 예측하는 보조 헤드를 붙이고, 그 오차 ×0.1을 손실에 더한다", 72)])
+# 모식도 1 — 무엇을 예측하나: 현재 프레임에서 다음 그리퍼 닫힘까지의 팔 관절 변화
+yb = TOP + 286
+NOW, CLS = 320, 650
+T(s, x, yb - 46, 230, 36, "데모 하나 (모식도)", size=24, color=MUTED)
+T(s, x + NOW - 90, yb - 46, 180, 36, "현재", size=24, bold=True, align=PP_ALIGN.CENTER)
+T(s, x + CLS - 130, yb - 46, 260, 36, "다음 그리퍼 닫힘", size=24, bold=True, align=PP_ALIGN.CENTER)
+rect(s, x, yb, CWD, 56, BAR_L, name="P 시간축")
+rect(s, x + NOW, yb, CLS - NOW, 56, ACC_T, line=ACC, name="P 예측 구간")
+rect(s, x + NOW - 1, yb - 8, 3, 72, INK, name="P 현재 표시")
+rect(s, x + CLS - 1, yb - 8, 3, 72, INK, name="P 닫힘 표시")
+T(s, x + NOW, yb, CLS - NOW, 56, "팔 관절 14개의 변화", size=24, color=ACC, bold=True, align=PP_ALIGN.CENTER,
+  anchor=MSO_ANCHOR.MIDDLE)
+T(s, x, yb + 74, CWD, 36, "보조 과제의 정답 · 뒤에 닫힘이 남은 프레임 (38.3%)에서만 계산", size=24, color=MUTED)
+# 모식도 2 — 어디에 붙나: action expert 출력에서 갈라져 나온 보조 헤드
+y2 = TOP + 414
+for (bx, bw, l1, l2) in [(0, 160, "영상 3대", "관절 상태"), (196, 196, "action expert", "출력 720차원")]:
+    rect(s, x + bx, y2, bw, 100, CARD, line=LINE, name=f"P 흐름 {l1}")
+    T(s, x + bx, y2, bw, 100, [l1, l2], size=24, color=INK2, align=PP_ALIGN.CENTER, anchor=MSO_ANCHOR.MIDDLE, gap=0)
+for ax in (160, 392):
+    T(s, x + ax, y2, 36, 100, "→", size=30, color=MUTED, align=PP_ALIGN.CENTER, anchor=MSO_ANCHOR.MIDDLE)
+rect(s, x + 428, y2, 404, 48, CARD, line=LINE, name="P 흐름 원래 손실")
+T(s, x + 428, y2, 404, 48, "행동 50 step · 원래 손실", size=24, color=INK2, align=PP_ALIGN.CENTER, anchor=MSO_ANCHOR.MIDDLE)
+rect(s, x + 428, y2 + 52, 404, 48, ACC_T, line=ACC, name="P 흐름 보조 헤드")
+T(s, x + 428, y2 + 52, 404, 48, "보조 헤드 → 관절 변화 · 손실 ×0.1", size=24, color=ACC, bold=True, align=PP_ALIGN.CENTER,
+  anchor=MSO_ANCHOR.MIDDLE, wrap=False)
+T(s, x, y2 + 112, CWD, 36, "보조 헤드 188,174 파라미터 · 학습 때만 쓴다 (공식 평가는 그대로)", size=24, color=MUTED)
+rect(s, L, 852, CW, 96, BAND, name="W P 공통 설정")
+T(s, L + 24, 852, CW - 48, 96,
   [[("W · P 공통  ", {"bold": True, "color": INK}),
     ("smolvla_base에서 시작 · 10만 step · batch 16 · 학습 seed 1000 · cosine 학습률 감쇠 (감쇠 구간도 10만 step)", {})],
    "학습 VRAM 최대 6.1 GB (상한 7.5 GB) · 평가 VRAM 약 4.9 GB · RTX 6000에서 동시에 약 16시간 · Baseline과 다른 것은 step 수와 손실뿐"],
@@ -1000,46 +1014,30 @@ if done:
                   "같은 환경 안의 비교만 유효하다. 최종 모델은 W다. 같은 500회에서 10만 step이 W보다 높았다는 것을 본 뒤에 내린 결정이다. "
                   "이유는 셋: 실패 분석에서 나온 방법이고, 처음 정한 규칙(W · P 중 합계가 높은 쪽)으로도 W이고, 10만 step은 학습 길이 효과를 보여 주는 "
                   "대조군이기 때문이다. W · P · 10만 step은 평가 1회라 표준편차가 없다. Baseline 3회의 표준편차 5.0이 참고 폭이다. "
-                  "W · P의 T9는 순차 공식 평가와 seed를 나눠 돈 평가를 합친 값이다.")
-    T(s, L, TOP, 1050, 36, "10 task 합계 / 500 · 같은 공개 seed 500회 · Baseline은 3회 평균 ± 표준편차, 나머지는 평가 1회",
-      size=24, color=MUTED)
-    T(s, L, TOP + 50, 1050, 36, [[("환경 A", {"bold": True}),
-                                   ("   dell05 · DGX Spark에서 평가 · 이 발표의 데모 500개로 학습", {"color": MUTED})]], size=24)
+                  "W · P의 T9는 순차 공식 평가와 seed를 나눠 돈 평가를 합친 값이다."
+                  + (f" 제출 가중치 model.safetensors md5: {RES['final_md5']}." if RES.get("final_md5") else ""))
+    T(s, L, TOP, CW, 36, "10 task 합계 / 500 · 같은 공개 seed 500회 · Baseline은 3회 평균 ± 표준편차, 나머지는 평가 1회 · "
+                         "괄호는 같은 환경의 Baseline 대비", size=24, color=MUTED)
+    BW = dict(label_w=380, max_w=960, vmax=500, bar_h=64, gap=18, value_w=340, size=28)
+    T(s, L, TOP + 56, CW, 36, [[("환경 A", {"bold": True}),
+                                 ("   dell05 · DGX Spark에서 평가 · 이 발표의 데모 500개로 학습", {"color": MUTED})]], size=24)
     rowsA = [{"label": "Baseline 2.5만 step", "value": B["mean"], "text": f"{B['mean']:.1f} ± {B['sd']:.1f}", "color": BAR}]
-    for k, nm, r in (("W", "W 파지 프레임 가중 10만", W_RES), ("P", "P 파지 자세 예측 10만", P_RES)):
+    for k, nm, r, col in (("W", "W 파지 프레임 가중 10만", W_RES, BLUE), ("P", "P 파지 자세 예측 10만", P_RES, C_P)):
         fin = FINAL == k
-        rowsA.append({"label": nm, "value": r["total"], "text": str(r["total"]) + ("  ← 최종" if fin else ""),
-                      "color": BLUE if fin else BAR2, "bold": fin, "vcolor": BLUE if fin else INK})
-    ya = hbars(s, L, TOP + 96, rowsA, label_w=340, max_w=440, vmax=500, bar_h=46, gap=14, value_w=260, size=26)
-    rect(s, L, ya + 18, 1050, 1, LINE)
-    T(s, L, ya + 30, 1050, 36, [[("환경 B", {"bold": True}),
-                                  ("   경한 측정 · 데모를 따로 모아 학습", {"color": MUTED})]], size=24)
+        rowsA.append({"label": nm, "value": r["total"], "color": col, "bold": fin, "vcolor": col if fin else INK,
+                      "text": f"{r['total']}  ({r['total'] - B['mean']:+.0f})" + ("  ← 최종" if fin else "")})
+    ya = hbars(s, L, TOP + 104, rowsA, **BW)
+    rect(s, L, ya + 22, CW, 1, LINE)
+    T(s, L, ya + 36, CW, 36, [[("환경 B", {"bold": True}),
+                                ("   경한 측정 · 데모를 따로 모아 학습", {"color": MUTED})]], size=24)
     rowsB = [{"label": "Baseline 2.5만 step", "value": K_BASE, "text": str(K_BASE), "color": BAR},
-             {"label": "10만 step", "value": k_total, "text": str(k_total) + ("  ← 최종" if kfin else ""),
-              "color": BLUE if kfin else BAR2, "bold": kfin, "vcolor": BLUE if kfin else INK}]
-    yb = hbars(s, L, ya + 76, rowsB, label_w=340, max_w=440, vmax=500, bar_h=46, gap=14, value_w=260, size=26)
-    T(s, L, yb + 24, 1050, 150,
-      [f"같은 환경 안의 비교만 유효하다. 두 환경은 데모 · 학습 · 평가 기기가 모두 달라 {k_total}와 {W_RES['total']}을 그대로 견줄 수 없다",
-       "W · P의 T9는 순차 공식 평가와 seed를 나눠 돈 평가를 합친 값이다 (공개 seed는 같다). 나머지 task는 공식 스크립트 그대로"],
-      size=24, color=MUTED, gap=8, name="결과 주석")
-    where = RES.get("final_where", f"환경 A · 평가 1회 · Baseline 대비 {fin_tot - B['mean']:+.0f}회" if FINAL != "K"
-                    else f"환경 B · 평가 1회 · Baseline 대비 {fin_tot - K_BASE:+d}회")
-    callout(s, 1200, TOP, 608, 220, name="최종 모델", color=BLUE, tint=BLUE_T)
-    T(s, 1232, TOP + 14, 560, 96, f"{fin_tot} / 500", size=72, color=BLUE, font=MONO, anchor=MSO_ANCHOR.MIDDLE)
-    T(s, 1232, TOP + 118, 560, 90, [[(f"최종 모델 = {FIN_NAME}", {"bold": True, "size": 26})], where], size=24, color=INK2, gap=4)
-    if RES.get("final_md5"):  # 제출 가중치 model.safetensors 의 md5 (submission/12조_2_eval_command.txt)
-        T(s, 1200, TOP + 228, 608, 30, f"가중치 md5 {RES['final_md5']}", size=20, color=MUTED, font=MONO, wrap=False,
-          name="최종 모델 md5")
-    why = RES.get("summary_lines")
-    if not why and FINAL == "W":
-        why = [[("왜 W인가 — 결과를 본 뒤의 결정", {"bold": True, "size": 26})],
-               [(f"같은 500회에서 10만 step {k_total}가 W {W_RES['total']}보다 높았다", {"bold": True, "color": AMBER})],
-               f"① 실패 분석에서 나온 방법이다. 실패 {tot_fail:.0f}회 중 파지가 {st['grasp']:.0f}회이고, W는 그 파지 순간의 손실 비중을 높인다",
-               f"② 처음 정한 규칙 (W · P 중 합계가 높은 쪽)으로도 W {W_RES['total']} > P {P_RES['total']}",
-               "③ 10만 step은 환경 B의 값이다. 학습 길이 효과를 보여 주는 대조군으로 둔다"]
-    if why:
-        card(s, 1200, TOP + 270, 608, 400, name="최종 모델 선택 이유")
-        T(s, 1232, TOP + 270, 544, 400, why, size=24, anchor=MSO_ANCHOR.MIDDLE, gap=8)
+             {"label": "10만 step", "value": k_total, "color": C_K, "bold": kfin, "vcolor": C_K if kfin else INK,
+              "text": f"{k_total}  ({k_total - K_BASE:+d})" + ("  ← 최종" if kfin else "")}]
+    yb = hbars(s, L, ya + 84, rowsB, **BW)
+    T(s, L, yb + 24, CW, 80,
+      [f"같은 환경 안의 비교만 유효하다 — 두 환경은 데모 · 학습 · 평가 기기가 달라 {k_total}와 {W_RES['total']}을 그대로 견줄 수 없다",
+       "최종 모델 W는 결과를 본 뒤 결정했다 (실패 분석에서 나온 방법) · W · P의 T9는 seed를 나눠 돈 평가를 합친 값"],
+      size=24, color=MUTED, gap=6, name="결과 주석")
 else:
     done = FIN is not None          # W · P 의 500회 전체 값이 있다
     interim = INT is not None       # 22:00 중간값만 있다
@@ -1147,8 +1145,8 @@ if done:
                   f"차이. {msg19}. 같은 환경(A)의 비교는 W와 P 사이이고, 10만 step과의 차이는 환경이 달라 참고 값이다. "
                   "방법마다 강한 task가 다르다는 점이 향후 과제(MoE)로 이어진다. W · P의 실패 단계별 값은 아직 집계하지 않았다.")
     series = [("Baseline 2.5만 (A)", [B["per_task_mean"][t] for t in TASKS], BAR)]
-    for k, nm in (("P", "P 10만 (A)"), ("W", "W 10만 (A)"), ("K", "10만 step (B)")):
-        series.append((nm, [PT[k][t] for t in TASKS], BLUE if k == FINAL else (INK2 if k == "K" else BAR2)))
+    for k, nm, col in (("W", "W 10만 (A)", BLUE), ("P", "P 10만 (A)", C_P), ("K", "10만 step (B)", C_K)):
+        series.append((nm, [PT[k][t] for t in TASKS], col))  # 모델별 고정색 (18장 막대와 같다)
     T(s, L, TOP, 1040, 36, "task별 성공 수 / 50 · Baseline은 3회 평균 · (A) (B)는 평가 환경", size=24, color=MUTED)
     cd = CategoryChartData()
     cd.categories = TASKS
