@@ -2,5 +2,6 @@
 GitHub: https://github.com/BEWell-Rooted/team12-rby1-smolvla  (제출 전용 레포, 현재 private — 제출 전에 public 전환 또는 채점자 초대 필요)
 전체 작업 기록: https://github.com/BEWell-Rooted/robotics-simulation-team12/tree/main/team_project_smolvla
 commit: main 최신 (2026-12-15 제출 시점)
-최종 모델 가중치: <TODO: 가중치 주소 — 형근 확정 뒤 채움>
+최종 모델: 10만 step (경한) — lerobot/smolvla_base 에서 기본 설정으로 100,000 step 학습
+최종 모델 가중치: https://github.com/BEWell-Rooted/team12-rby1-smolvla/tree/main/models/kyunghan_100k/pretrained_model  (Git LFS, model.safetensors md5 1ccffe520621153cf6fdba3a83e5195b)
 평가 명령: 제출 레포의 EVAL.md (= 12조_2_eval_command.txt)
