@@ -1131,8 +1131,8 @@ conc = RES.get("conclusion")
 s = new_slide("결론과 한계",
               "실패의 중심은 잡는 순간 — 시범이 아니라 학습 방식을 바꿔야 줄었다",
               "docs/log_1214.md · docs/prereg.md · numbers.json",
-              "[~40초] 결론: 진단(잡는 순간, 영상보다 팔 자세), 기각(시범 쪽 네 시도), 효과(학습 쪽 개입), 최종 모델 규칙. 한계: 평가 1회 · 학습 seed 하나, "
-              "PC 차이와 FP32 평가 로더 확인, 10만 step에서 학습량 효과와 방법 효과가 섞임, W+P는 아직 학습 중. 기각된 결과와 한계를 그대로 보고한다.")
+              "[~45초] 결론: 진단(잡는 순간, 영상보다 팔 자세), 기각(시범 쪽 네 시도), 효과(학습 쪽 개입), 최종 모델 규칙. 한계: 평가 1회 · 학습 seed 하나, "
+              "PC 차이와 FP32 평가 로더 확인, 10만 step에서 학습량 효과와 방법 효과가 섞임, 배치·조작은 표적 밖. 향후 과제: W · P의 효과가 task마다 갈리는 경향이 보여(아직 중간값, 평가가 끝나면 같은 seed로 확인), 스킬별 전문가를 라우터가 고르는 MoE 행동 헤드를 한 가중치 안에 두는 것. 이번에는 구조가 바뀌면 공식 평가 스크립트로 불러올 수 없고 시간이 부족해, 가장 가까운 W+P 동시 학습을 RTX 6000에서 돌리고 있다. 기각된 결과와 한계를 그대로 보고한다.")
 LW = 920
 blocks = [("실패의 중심은 물체를 잡는 순간이다",
            f"실패의 {100 * st['grasp'] / tot_fail:.0f}%가 파지. 첫 닫기의 38%가 빗나가고, 그 뒤 성공은 3%. "
@@ -1150,26 +1150,36 @@ if conc:  # results_final.json 이 결론 문장을 주면 본문만 바꾼다
         blocks[i] = (blocks[i][0], c, blocks[i][2])
 y = TOP
 for hd, body, hot in blocks:
-    hgt = 150
+    hgt = 120
     if hot:
         callout(s, L, y, LW, hgt)
     else:
         card(s, L, y, LW, hgt)
     T(s, L + 28, y, LW - 56, hgt, [[(hd, {"bold": True, "size": 26, "color": ACC if hot else INK})], body], size=24,
       anchor=MSO_ANCHOR.MIDDLE, gap=4)
-    y += hgt + 14
+    y += hgt + 12
 RX = L + LW + 48
 RW = R - RX
 T(s, RX, TOP, RW, 40, "한계", size=26, bold=True, color=MUTED)
 lims = [("평가 1회 · 학습 seed 하나", "W · P · FP32 · 10만 step 모두. 같은 모델도 다시 평가하면 task마다 최대 5회 다르다"),
         ("PC가 다르다", "FP32는 준성 PC, 10만 step은 경한 PC 값 (같은 기준 모델이 PC에 따라 281~303). FP32는 평가 로더도 확인 중"),
         ("학습량과 방법이 섞여 있다", "W · P는 10만 step이다. 같은 머신에서 잰 10만 step 기준과의 비교가 남았다"),
-        ("남은 일", "W + P 동시 적용은 학습 중 (발표 뒤 결과). 배치·조작 실패는 표적으로 삼지 않았다")]
+        ("표적 밖", "배치·조작 실패 (서랍 · 문 · 손잡이)는 이번 개입의 표적이 아니었다")]
 y = TOP + 52
 for hd, body in lims:
     rect(s, RX, y, RW, 1, LINE)
-    T(s, RX, y + 12, RW, 130, [[(hd + " — ", {"bold": True}), (body, {})]], size=24)
-    y += 146
+    T(s, RX, y + 10, RW, 106, [[(hd + " — ", {"bold": True}), (body, {})]], size=24)
+    y += 116
+# 향후 과제 (형근 12/15): 숫자 없이 쓴다. task별 차이는 평가가 끝난 뒤 같은 seed 비교로 확인할 경향이다.
+# results_final.json 의 "future_work" (문장 목록) 로 본문을 바꿀 수 있다.
+fw = RES.get("future_work") or [
+    "W · P의 효과가 task마다 갈리는 경향 (평가 완료 뒤 같은 seed 비교로 확인) → 한 가중치 안에서 라우터가 실패 유형별 전문가를 고른다.",
+    "이번에 안 한 이유: 구조가 바뀌면 공식 eval_smolvla.sh로 불러올 수 없고 학습 시간도 부족. 가장 가까운 W + P 동시 학습을 RTX 6000에서 진행 중"]
+FY = TOP + 530
+rect(s, L, FY, CW, 140, BAND, name="향후 과제 띠")
+T(s, L + 24, FY, CW - 48, 140, [[("향후 과제  ", {"bold": True, "color": ACC, "size": 26}),
+                                 ("스킬별 전문가를 라우터가 고르는 MoE 행동 헤드", {"bold": True, "size": 26})]] + list(fw),
+  size=24, color=INK2, anchor=MSO_ANCHOR.MIDDLE, gap=2, name="향후 과제")
 
 # ---------------------------------------------------------------- 마무리
 ORDER = {sl.slide_id: k for k, sl in enumerate(prs.slides, start=1)}
