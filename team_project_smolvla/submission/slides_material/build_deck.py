@@ -16,11 +16,13 @@
 """
 import json
 import os
+import re
 import subprocess
 import sys
 from pathlib import Path
 
 from lxml import etree
+from PIL import ImageFont
 from pptx import Presentation
 from pptx.chart.data import CategoryChartData
 from pptx.dml.color import RGBColor
@@ -56,7 +58,6 @@ prs.slide_width, prs.slide_height = Emu(12192000), Emu(6858000)  # 13.333 x 7.5 
 BLANK = prs.slide_layouts[6]
 L, R, CW = 112, 1808, 1696       # 왼쪽·오른쪽 여백, 본문 너비 (px)
 TOP, BOTTOM = 270, 940           # 본문 영역 위·아래 (px)
-PAGES = []                        # (slide, 쪽 번호) — 총 쪽수는 끝에서 채운다
 
 
 def E(px):
@@ -77,9 +78,195 @@ def _font(run, size, color, bold, font):
         el.set("typeface", font)
 
 
+# ---- 글자 폭 재기 (줄바꿈을 직접 정하기 위해). 글꼴 파일이 없으면 어림값을 쓴다.
+_FONT_FILES = {(SANS, False): "/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc",
+               (SANS, True): "/usr/share/fonts/opentype/noto/NotoSansCJK-Bold.ttc",
+               (SERIF, False): "/usr/share/fonts/opentype/noto/NotoSerifCJK-Regular.ttc",
+               (SERIF, True): "/usr/share/fonts/opentype/noto/NotoSerifCJK-Bold.ttc",
+               (MONO, False): str(Path.home() / ".local/share/fonts/JetBrainsMono[wght].ttf"),
+               (MONO, True): str(Path.home() / ".local/share/fonts/JetBrainsMono[wght].ttf")}
+_PIL = {}
+_KR_INDEX = {}
+
+
+def _pil(font, bold, size):
+    key = (font, bool(bold), int(size))
+    if key not in _PIL:
+        path = _FONT_FILES.get((font, bool(bold)))
+        f = None
+        if path and Path(path).exists():
+            if path.endswith(".ttc"):
+                if path not in _KR_INDEX:
+                    _KR_INDEX[path] = next((k for k in range(8) if "KR" in " ".join(
+                        ImageFont.truetype(path, 10, index=k).getname())), 0)
+                f = ImageFont.truetype(path, int(size), index=_KR_INDEX[path])
+            else:
+                f = ImageFont.truetype(path, int(size))
+        _PIL[key] = f
+    return _PIL[key]
+
+
+def _tw(text, st):
+    size, _, bold, font = st
+    f = _pil(font, bold, size)
+    if f is None:
+        return sum(1.0 if ord(c) > 0x2E80 else (0.6 if font == MONO else 0.56) for c in text) * size
+    return f.getlength(text)
+
+
+SLACK = 0.96      # 줄 폭 여유 (발표 PC 글꼴이 달라도 미리 나눈 줄이 다시 넘어가지 않게)
+LINE_H = 1.45     # 줄 높이 / 글자 크기 (Noto Sans KR 기준)
+CHECKS = []       # (slide, 글, 필요한 높이, 상자 높이, 가장 긴 줄, 상자 폭)
+NB_BEFORE = {"→", "·", "—", "±", "/", "=", "+", "−", "×", "~", "vs"}   # 이 기호 앞에서는 줄을 나누지 않는다
+NB_AFTER = {"→", "±", "/", "=", "+", "−", "×", "~", "약", "vs"}        # 이 기호·낱말 뒤에서도 나누지 않는다
+UNIT_RE = re.compile(r"^(cm|mm|step|GB|MiB|rad|task)[가-힣]*$")  # 숫자 뒤 단위 (조사가 붙어도)
+
+
+def _words(runs):
+    """런 [(글, 스타일)] → 낱말 묶음. 숫자와 단위, 화살표 양쪽처럼 떨어지면 안 되는 낱말은 한 묶음으로 붙인다."""
+    raw, cur, sp, sp_st = [], None, 0, None
+    for text, st in runs:
+        for ch in text:
+            if ch == " ":
+                if cur:
+                    raw.append(cur)
+                    cur = None
+                sp, sp_st = sp + 1, st
+            else:
+                if cur is None:
+                    cur = {"segs": [], "sp": sp, "sp_st": sp_st or st}
+                    sp = 0
+                if cur["segs"] and cur["segs"][-1][1] == st:
+                    cur["segs"][-1][0] += ch
+                else:
+                    cur["segs"].append([ch, st])
+    if cur:
+        raw.append(cur)
+    out = []
+    texts = ["".join(t for t, _ in wd["segs"]) for wd in raw]
+    in_paren = set()  # 짧은 괄호 안에서는 줄을 나누지 않는다
+    for a, txt in enumerate(texts):
+        if "(" in txt and ")" not in txt[txt.index("("):]:
+            for b in range(a + 1, min(a + 7, len(texts))):
+                if ")" in texts[b]:
+                    if sum(len(t) for t in texts[a:b + 1]) <= 26:
+                        in_paren.update(range(a + 1, b + 1))
+                    break
+    for a, wd in enumerate(raw):
+        txt = texts[a]
+        wd["last"], wd["toks"] = txt, [txt]
+        if out:
+            prev = out[-1]["last"]
+            bare = txt.strip("().,")
+            glue = (txt in NB_BEFORE or prev in NB_AFTER or a in in_paren
+                    or (UNIT_RE.match(bare) and (prev[-1:].isdigit() or prev.endswith("만")))
+                    or (prev == "seed" and txt[:1].isdigit()))
+            if glue and wd["sp"]:
+                out[-1]["segs"] += [[" " * wd["sp"], wd["sp_st"]]] + wd["segs"]
+                out[-1]["last"] = txt
+                out[-1]["toks"].append(txt)
+                continue
+        out.append(wd)
+    for wd in out:
+        wd["w"] = sum(_tw(t, st) for t, st in wd["segs"])
+        wd["gap"] = _tw(" " * wd["sp"], wd["sp_st"]) if wd["sp"] else 0
+        wd["end"] = wd["last"][-1:] in ".?!"
+    return out
+
+
+def _wsum(ws):
+    return sum(w["w"] for w in ws) + sum(w["gap"] for w in ws[1:])
+
+
+def _greedy(ws, width):
+    lines, line = [], []
+    for w in ws:
+        if line and _wsum(line + [w]) > width:
+            lines.append(line)
+            line = []
+        line.append(w)
+    if line:
+        lines.append(line)
+    return lines
+
+
+def _break_cost(ws, j):
+    """j번째 낱말 앞에서 줄을 나눌 때의 벌점: 구절 끝(· — , :)이면 0, 괄호 앞뒤면 조금, 그 밖의 낱말 사이는 1."""
+    last, nxt = ws[j - 1]["last"], ws[j]["last"]
+    if last == "·":  # "W · P", "시범 쪽 · 학습 쪽" 처럼 짧은 낱말을 잇는 가운뎃점에서는 나누지 않는다
+        before = ws[j - 1]["toks"][-2] if len(ws[j - 1]["toks"]) > 1 else ""
+        return 2.0 if min(len(before), len(ws[j]["toks"][0])) <= 2 else 0.0
+    if last == "—" or last[-1:] in ",:;":
+        return 0.0
+    if nxt[:1] == "(" or last[-1:] == ")":
+        return 0.3
+    return 1.0
+
+
+def _balanced(ws, width):
+    """한 문장을 여러 줄로: 줄 수는 최소로 두고, 구절 끝에서 나누기를 먼저 고르며, 줄 길이를 고르게 한다."""
+    n, lines_n = len(ws), len(_greedy(ws, width))
+    if any(w["w"] > width for w in ws):
+        return _greedy(ws, width)
+    INF = float("inf")
+    dp = [[INF] * (n + 1) for _ in range(lines_n + 1)]
+    back = [[0] * (n + 1) for _ in range(lines_n + 1)]
+    dp[0][0] = 0.0
+    for k in range(1, lines_n + 1):
+        for j in range(1, n + 1):
+            for i in range(j - 1, -1, -1):
+                lw = _wsum(ws[i:j])
+                if lw > width:
+                    break
+                if dp[k - 1][i] == INF:
+                    continue
+                c = dp[k - 1][i] + 3.0 * ((width - lw) / width) ** 2 + (_break_cost(ws, j) if j < n else 0.0)
+                if c < dp[k][j]:
+                    dp[k][j], back[k][j] = c, i
+    if dp[lines_n][n] == INF:
+        return _greedy(ws, width)
+    out, j = [], n
+    for k in range(lines_n, 0, -1):
+        i = back[k][j]
+        out.append(ws[i:j])
+        j = i
+    return out[::-1]
+
+
+def _layout(runs, width):
+    """줄바꿈 순서: 먼저 문장 끝에서, 한 문장이 한 줄에 안 들어가면 낱말 사이에서. 낱말 중간에서는 나누지 않는다."""
+    ws = _words(runs)
+    if not ws:
+        return [[]]
+    sents, cur = [], []
+    for w in ws:
+        cur.append(w)
+        if w["end"]:
+            sents.append(cur)
+            cur = []
+    if cur:
+        sents.append(cur)
+    lines, line = [], []
+    for sn in sents:
+        if line and _wsum(line + sn) <= width:
+            line = line + sn
+            continue
+        if line:
+            lines.append(line)
+            line = []
+        if _wsum(sn) <= width:
+            line = sn
+        else:
+            lines += _balanced(sn, width)
+    if line:
+        lines.append(line)
+    return lines
+
+
 def T(slide, x, y, w, h, text, size=24, color=INK, bold=False, font=SANS, align=PP_ALIGN.LEFT,
-      anchor=MSO_ANCHOR.TOP, name=None, gap=0, spacing=None):
-    """text: 문자열 또는 문단 리스트. 문단: 문자열 또는 [(글, {size,color,bold,font})] 런 리스트. gap: 문단 사이 px."""
+      anchor=MSO_ANCHOR.TOP, name=None, gap=0, wrap=True):
+    """text: 문자열 또는 문단 리스트. 문단: 문자열 또는 [(글, {size,color,bold,font})] 런 리스트. gap: 문단 사이 px.
+    줄은 여기서 미리 나눠 넣는다 (문장 → 낱말 순). wrap=False 면 한 줄 그대로."""
     tb = slide.shapes.add_textbox(E(x), E(y), E(w), E(h))
     if name:
         tb.name = name
@@ -88,17 +275,42 @@ def T(slide, x, y, w, h, text, size=24, color=INK, bold=False, font=SANS, align=
     tf.margin_left = tf.margin_right = tf.margin_top = tf.margin_bottom = 0
     tf.vertical_anchor = anchor
     paras = text if isinstance(text, list) else [text]
+    need_h, max_w = 0.0, 0.0
     for i, p in enumerate(paras):
         para = tf.paragraphs[0] if i == 0 else tf.add_paragraph()
         para.alignment = align
-        if spacing:
-            para.line_spacing = spacing
+        para._p.get_or_add_pPr().set("latinLnBrk", "0")  # PowerPoint 가 다시 나누더라도 낱말 단위로
         if i and gap:
             para.space_before = Pt(gap / 2)
-        for r_text, o in (p if isinstance(p, list) else [(p, {})]):
-            r = para.add_run()
-            r.text = r_text
-            _font(r, o.get("size", size), o.get("color", color), o.get("bold", bold), o.get("font", font))
+            need_h += gap
+        runs = [(t, (o.get("size", size), o.get("color", color), o.get("bold", bold), o.get("font", font)))
+                for t, o in (p if isinstance(p, list) else [(p, {})])]
+        if wrap:
+            lines = _layout(runs, w * SLACK)
+            pieces = []
+            for ln in lines:
+                segs = []
+                for k, wd in enumerate(ln):
+                    for t, st in ([[" " * wd["sp"], wd["sp_st"]]] if k and wd["sp"] else []) + wd["segs"]:
+                        if segs and segs[-1][1] == st:
+                            segs[-1][0] += t
+                        else:
+                            segs.append([t, st])
+                pieces.append(segs)
+        else:
+            pieces = [[[t, st] for t, st in runs]]
+        for k, segs in enumerate(pieces):
+            if k:
+                br = para._p.add_br()
+                etree.SubElement(br, qn("a:rPr")).set("sz", str(int((segs[0][1][0] if segs else size) * 50)))
+            for t, st in segs:
+                r = para.add_run()
+                r.text = t
+                _font(r, *st)
+            need_h += max([st[0] * (1.32 if st[3] == MONO else LINE_H) for _, st in segs] or [size * LINE_H])
+            max_w = max(max_w, sum(_tw(t, st) for t, st in segs))
+    snippet = "".join(t for t, _ in (paras[0] if isinstance(paras[0], list) else [(paras[0], {})]))[:28]
+    CHECKS.append((slide, name or snippet, need_h, h, max_w, w))
     return tb
 
 
@@ -135,20 +347,68 @@ def rule(slide, x, y, w, color=INK, weight=3):
     rect(slide, x, y, w, weight, color)
 
 
+SECTIONS = [("01", "기준과 진단", "기준 모델이 어디서, 왜 실패하는가"),
+            ("02", "가설과 설계", "가설마다 한 요인만 바꾸는 실험"),
+            ("03", "결과 1 · 시범 개입", "시범을 바꾼 네 시도와 그 이유"),
+            ("04", "결과 2 · 학습 개입", "W · P · FP32 · 10만 step과 최종 결과"),
+            ("05", "결론과 한계", "확인한 것과 남은 것")]
+CUR = {"sec": None}     # 지금 만들고 있는 섹션 번호 (0부터)
+SEC_OF = {}             # slide id → 섹션 번호 (본문 장만)
+SEC_TITLES = {}         # 섹션 번호 → 그 섹션의 장 제목들
+DIVIDERS = {}           # 섹션 번호 → 구분 장
+NUMBERED = []           # 쪽 번호를 적는 장
+
+
+def _bg(slide, color):
+    f = slide.background.fill
+    f.solid()
+    f.fore_color.rgb = color
+
+
+def nav(slide, x, y, w, cur, size=22, align=PP_ALIGN.LEFT):
+    """목차 한 줄: 지금 섹션만 적갈색 굵게, 나머지는 흐리게."""
+    runs = []
+    for k, (num, nm, _) in enumerate(SECTIONS):
+        on = k == cur
+        runs.append((f"{num} {nm}", {"color": ACC if on else FAINT, "bold": on}))
+        if k < len(SECTIONS) - 1:
+            runs.append(("        ", {"color": FAINT}))
+    T(slide, x, y, w, 34, [runs], size=size, align=align, wrap=False, name="목차 줄")
+
+
 def new_slide(title, msg, source, notes=None):
-    """본문 장: 배경 · 제목 위 막대 · 세리프 제목 · 적갈색 한 줄 메시지 · 아래 출처와 쪽 번호."""
+    """본문 장: 배경 · 목차 줄 · 제목 위 막대 · 세리프 제목 · 적갈색 한 줄 메시지 · 아래 출처와 쪽 번호."""
     s = prs.slides.add_slide(BLANK)
-    bg = s.background.fill
-    bg.solid()
-    bg.fore_color.rgb = BG
+    _bg(s, BG)
+    nav(s, L, 50, CW, CUR["sec"])
     rect(s, L, 96, CW, 5, ACC, name="제목 막대")
     T(s, L, 110, CW, 82, title, size=56, bold=True, font=SERIF, name="제목")
     T(s, L, 196, CW, 46, msg, size=30, color=ACC, name="한 줄 메시지")
     rect(s, L, 972, CW, 1, LINE)
-    T(s, L, 988, 1300, 36, source, size=24, color=FAINT, name="출처")
-    PAGES.append(s)
+    T(s, L, 988, 1460, 36, source, size=24, color=FAINT, name="출처")
+    NUMBERED.append(s)
+    if CUR["sec"] is not None:
+        SEC_OF[s.slide_id] = CUR["sec"]
+        SEC_TITLES.setdefault(CUR["sec"], []).append(title)
     if notes:
         s.notes_slide.notes_text_frame.text = notes
+    return s
+
+
+def section(k):
+    """섹션 구분 장 (표지와 같은 카드). 오른쪽의 '이 섹션의 장' 목록은 끝에서 채운다."""
+    CUR["sec"] = k
+    num, nm, desc = SECTIONS[k]
+    s = prs.slides.add_slide(BLANK)
+    _bg(s, COVER)
+    card(s, 128, 112, 1664, 856, name="섹션 카드")
+    nav(s, 224, 176, 1472, k)
+    rect(s, 224, 226, 1472, 1, LINE)
+    T(s, 224, 290, 760, 210, num, size=150, color=ACC, font=MONO, anchor=MSO_ANCHOR.MIDDLE, name="섹션 번호")
+    T(s, 224, 510, 800, 110, nm, size=72, bold=True, font=SERIF, name="섹션 제목")
+    T(s, 224, 640, 800, 120, desc, size=36, bold=True, color=ACC, font=SERIF, name="섹션 설명")
+    s.notes_slide.notes_text_frame.text = f"[~3초] 섹션 전환: {nm}."
+    DIVIDERS[k] = s
     return s
 
 
@@ -161,13 +421,65 @@ def poster(mp4, at_sec):
     return out
 
 
+MOVIES = []  # (slide, 도형 id, 길이 ms)
+
+
 def movie(slide, mp4, x, y, w, name, at_sec=2.6):
-    """16:9 영상. 클릭하면 재생. 포스터는 at_sec 초 프레임."""
+    """16:9 영상. 장이 뜨면 자동으로 재생되고 끝나면 반복한다 (끝에서 autoplay_loop 가 설정). 포스터는 at_sec 초 프레임."""
     h = w * 9 / 16
     m = slide.shapes.add_movie(str(mp4), E(x), E(y), E(w), E(h), poster_frame_image=str(poster(mp4, at_sec)),
                                mime_type="video/mp4")
     m.name = name
+    dur = float(subprocess.check_output(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0",
+                                         str(mp4)]).decode())
+    MOVIES.append((slide, m.shape_id, int(dur * 1000)))
     return h
+
+
+def autoplay_loop():
+    """영상이 있는 장의 타이밍을 PowerPoint 의 '자동 실행 + 반복 재생' 구조로 바꾼다 (클릭하면 일시정지)."""
+    P = "http://schemas.openxmlformats.org/presentationml/2006/main"
+    by_slide = {}
+    for sl, spid, ms in MOVIES:
+        by_slide.setdefault(sl.slide_id, (sl, []))[1].append((spid, ms))
+    for sl, items in by_slide.values():
+        n = iter(range(3, 100000))
+        plays = ""
+        for k, (spid, ms) in enumerate(items):
+            plays += (f'<p:par><p:cTn id="{next(n) + 2}" presetID="1" presetClass="mediacall" presetSubtype="0" fill="hold" '
+                      f'nodeType="{"afterEffect" if k == 0 else "withEffect"}"><p:stCondLst><p:cond delay="0"/></p:stCondLst>'
+                      f'<p:childTnLst><p:cmd type="call" cmd="playFrom(0.0)"><p:cBhvr><p:cTn id="{next(n) + 2}" dur="{ms}" '
+                      f'fill="hold"/><p:tgtEl><p:spTgt spid="{spid}"/></p:tgtEl></p:cBhvr></p:cmd></p:childTnLst></p:cTn></p:par>')
+        base = 5 + 2 * len(items)
+        media = ""
+        for k, (spid, ms) in enumerate(items):
+            b = base + 6 * k
+            media += (f'<p:video><p:cMediaNode vol="80000"><p:cTn id="{b}" repeatCount="indefinite" fill="hold" display="0">'
+                      f'<p:stCondLst><p:cond delay="indefinite"/></p:stCondLst></p:cTn><p:tgtEl><p:spTgt spid="{spid}"/>'
+                      f'</p:tgtEl></p:cMediaNode></p:video>'
+                      f'<p:seq concurrent="1" nextAc="seek"><p:cTn id="{b + 1}" restart="whenNotActive" fill="hold" '
+                      f'evtFilter="cancelBubble" nodeType="interactiveSeq"><p:stCondLst><p:cond evt="onClick" delay="0">'
+                      f'<p:tgtEl><p:spTgt spid="{spid}"/></p:tgtEl></p:cond></p:stCondLst><p:endSync evt="end" delay="0">'
+                      f'<p:rtn val="all"/></p:endSync><p:childTnLst><p:par><p:cTn id="{b + 2}" fill="hold"><p:stCondLst>'
+                      f'<p:cond delay="0"/></p:stCondLst><p:childTnLst><p:par><p:cTn id="{b + 3}" fill="hold"><p:stCondLst>'
+                      f'<p:cond delay="0"/></p:stCondLst><p:childTnLst><p:par><p:cTn id="{b + 4}" presetID="2" '
+                      f'presetClass="mediacall" presetSubtype="0" fill="hold" nodeType="clickEffect"><p:stCondLst>'
+                      f'<p:cond delay="0"/></p:stCondLst><p:childTnLst><p:cmd type="call" cmd="togglePause"><p:cBhvr>'
+                      f'<p:cTn id="{b + 5}" dur="1" fill="hold"/><p:tgtEl><p:spTgt spid="{spid}"/></p:tgtEl></p:cBhvr></p:cmd>'
+                      f'</p:childTnLst></p:cTn></p:par></p:childTnLst></p:cTn></p:par></p:childTnLst></p:cTn></p:par>'
+                      f'</p:childTnLst></p:cTn><p:nextCondLst><p:cond evt="onClick" delay="0"><p:tgtEl><p:spTgt spid="{spid}"/>'
+                      f'</p:tgtEl></p:cond></p:nextCondLst></p:seq>')
+        xml = (f'<p:timing xmlns:p="{P}"><p:tnLst><p:par><p:cTn id="1" dur="indefinite" restart="never" nodeType="tmRoot">'
+               f'<p:childTnLst><p:seq concurrent="1" nextAc="seek"><p:cTn id="2" dur="indefinite" nodeType="mainSeq">'
+               f'<p:childTnLst><p:par><p:cTn id="3" fill="hold"><p:stCondLst><p:cond delay="indefinite"/>'
+               f'<p:cond evt="onBegin" delay="0"><p:tn val="2"/></p:cond></p:stCondLst><p:childTnLst><p:par>'
+               f'<p:cTn id="4" fill="hold"><p:stCondLst><p:cond delay="0"/></p:stCondLst><p:childTnLst>{plays}</p:childTnLst>'
+               f'</p:cTn></p:par></p:childTnLst></p:cTn></p:par></p:childTnLst></p:cTn><p:prevCondLst>'
+               f'<p:cond evt="onPrev" delay="0"><p:tgtEl><p:sldTgt/></p:tgtEl></p:cond></p:prevCondLst><p:nextCondLst>'
+               f'<p:cond evt="onNext" delay="0"><p:tgtEl><p:sldTgt/></p:tgtEl></p:cond></p:nextCondLst></p:seq>{media}'
+               f'</p:childTnLst></p:cTn></p:par></p:tnLst></p:timing>')
+        old = sl._element.find(qn("p:timing"))
+        sl._element.replace(old, etree.fromstring(xml))
 
 
 def hbars(slide, x, y, rows, label_w, max_w, vmax, bar_h=38, gap=12, value_w=260, size=24):
@@ -275,20 +587,18 @@ def stage_of(d, k):
 
 # ================================================================ 1 표지
 s = prs.slides.add_slide(BLANK)
-bg = s.background.fill
-bg.solid()
-bg.fore_color.rgb = COVER
+_bg(s, COVER)
 card(s, 128, 112, 1664, 856, name="표지 카드")
 T(s, 224, 214, 1472, 40, "ROBOTICS SIMULATION · 팀 프로젝트 · 팀 12", size=24, color=ACC, name="표지 머리글")
 T(s, 224, 268, 1472, 116, "RB-Y1 SmolVLA 성공률 향상 연구", size=80, bold=True, font=SERIF, name="발표 제목")
-T(s, 224, 400, 1472, 120, "기준 모델이 어디서, 왜 물체를 놓치는지 진단하고 시범 쪽 · 학습 쪽 개입을 한 요인씩 검증했다",
+T(s, 224, 400, 1472, 120, ["기준 모델이 어디서, 왜 물체를 놓치는지 진단하고", "시범 쪽 · 학습 쪽 개입을 한 요인씩 검증했다"],
   size=38, bold=True, color=ACC, font=SERIF, name="표지 부제")
-roles = [("김경한", "학습량 확장 (2.5만 → 10만 step) · 재계획과 팔 자세 입력 진단 · 팔 자세 잡음 실험"),
-         ("박형근", "팀 리드 · 실패 단계 진단 · 시범 개입 실험 · 학습 개입 (W · P) · 평가 환경"),
-         ("오준성", "학습 정밀도 (FP32) 실험 · 전체 평가와 실패 원인 집계")]
+roles = [("김경한", ["학습량 확장 (2.5만 → 10만 step)", "재계획 · 팔 자세 입력 진단", "팔 자세 잡음 실험"]),
+         ("박형근", ["팀 리드 · 실패 단계 진단", "시범 개입 실험 · 학습 개입 (W · P)", "평가 환경"]),
+         ("오준성", ["학습 정밀도 (FP32) 실험", "전체 평가와 실패 원인 집계"])]
 for i, (nm, rl) in enumerate(roles):
     x = 224 + i * (469 + 32)
-    T(s, x, 660, 469, 150, [[(nm, {"bold": True, "color": INK}), ("  ·  " + rl, {})]], size=24, color=INK2,
+    T(s, x, 644, 469, 180, [[(nm, {"bold": True, "color": INK, "size": 28})]] + rl, size=24, color=INK2, gap=2,
       name=f"역할 {nm}")
 rect(s, 224, 838, 1472, 1, LINE)
 for i, (k, v) in enumerate([("팀 12", "로보틱스 시뮬레이션"), ("발표", "2026.12.17"),
@@ -297,6 +607,11 @@ for i, (k, v) in enumerate([("팀 12", "로보틱스 시뮬레이션"), ("발표
 s.notes_slide.notes_text_frame.text = ("[~15초] 팀 소개와 역할. RB-Y1 양팔 로봇이 탁자 위 조작 task 10개를 하는 SmolVLA 정책의 성공률을 높이는 "
                                        "프로젝트. 어디서 실패하는지 먼저 진단하고, 개입을 한 요인씩 검증한 순서로 말한다.")
 
+# ================================================================ 목차 (내용은 끝에서 채운다)
+TOC = new_slide("목차", "진단 → 가설 → 설계 → 결과 → 결론 순서로 말한다", "쪽 번호는 각 섹션의 본문 장",
+                "[~10초] 순서만 짚는다: 기준 모델이 어디서 왜 실패하는지 진단하고, 가설과 실험 설계, 시범 쪽 결과, 학습 쪽 결과, 결론과 한계.")
+
+section(0)
 # ================================================================ 2 기준 성능
 s = new_slide("기준 모델 — 500회 중 281회 성공",
               "smolvla_base에서 시범 500개로 2.5만 step 학습 · T3 · T7 · T10은 50회 중 10~14회뿐",
@@ -344,8 +659,8 @@ callout(s, L, y + 40, 600, 150, name="단계 요약")
 T(s, L + 32, y + 40, 544, 150,
   [[(f"파지 {st['grasp']:.0f} + 배치·조작 {st['place_manipulate']:.0f} = 실패의 "
      f"{100 * (st['grasp'] + st['place_manipulate']) / tot_fail:.0f}%", {"bold": True, "color": ACC, "size": 26})],
-   "파지 = 물체를 들지 못함 · 배치·조작 = 서랍 · 문 · 손잡이를 끝까지 못 움직임"], size=24, color=INK2,
-  anchor=MSO_ANCHOR.MIDDLE, gap=8)
+   "파지 = 물체를 들지 못함", "배치·조작 = 서랍 · 문 · 손잡이를 다 못 움직임"], size=24, color=INK2,
+  anchor=MSO_ANCHOR.MIDDLE, gap=4)
 T(s, L, y + 216, 600, 110, "단계 판정은 failure_analysis.py의 자동 규칙 (물체가 들린 높이 · 관절 위치)", size=24, color=MUTED)
 T(s, 760, TOP, 1048, 36, "닫기 명령 순간의 손끝(점)과 물체 중심(+) · task별", size=24, color=MUTED)
 card(s, 760, TOP + 44, 1048, 540, name="손끝 위치 그림 배경")
@@ -412,14 +727,14 @@ for i, (big, head, sub) in enumerate([("38%", "첫 닫기에서 물체를 놓침
     y = TOP + i * 216
     rule(s, 1160, y, 648)
     T(s, 1160, y + 22, 250, 110, big, size=80, color=ACC, font=MONO, anchor=MSO_ANCHOR.MIDDLE)
-    T(s, 1420, y + 22, 388, 110, [[(head, {"bold": True, "size": 26})], [(sub, {"color": MUTED})]], size=24,
+    T(s, 1420, y + 12, 388, 130, [[(head, {"bold": True, "size": 26})], [(sub, {"color": MUTED})]], size=24,
       anchor=MSO_ANCHOR.MIDDLE, gap=4)
 
 # ================================================================ 7 진단 3 — 팔 자세를 따른다
 s = new_slide("진단 3 — 왜 빗나가고, 왜 고치지 못하나",
               "정책은 카메라 영상보다 자기 팔 자세를 따라 손을 뻗는다",
               "박형근 측정 (물체 이동 실험, T1 · T2 · T9 · T10) · 김경한 보고서 12/14 (재계획 시점 8개, 영상 토큰 선형 회귀)",
-              "[~45초] 같은 장면에서 물체만 1 cm 옮기면 손끝은 0~0.5 cm만 따라간다. 재계획 순간의 예측은 영상보다 팔 자세를 따른다(경한 측정). "
+              "[~40초] 같은 장면에서 물체만 1 cm 옮기면 손끝은 0~0.5 cm만 따라간다. 재계획 순간의 예측은 영상보다 팔 자세를 따른다(경한 측정). "
               "그런데 영상 토큰에서 물체 위치는 0.7~0.8 cm 오차로 읽힌다 — 정보가 없는 게 아니라 쓰지 않는다. 아래는 추정: 시범에서는 팔이 "
               "움직이기 시작하면 팔 자세만으로 목표를 알 수 있어 그 쉬운 단서를 배웠다.")
 blocks = [("물체를 1 cm 옮기면", "0.0~0.5 cm", "손끝이 따라간 거리 (1 cm면 완전히 따라감)", "박형근 측정"),
@@ -437,7 +752,7 @@ pic.name = "정책 입력 카메라 3대"
 callout(s, 960, 550, 848, 282, name="진단 결론")
 T(s, 992, 550, 784, 282,
   [[("이유 (추정)", {"bold": True, "color": ACC, "size": 28})],
-   "시범에서는 팔이 움직이기 시작하면 손 위치와 물체 위치의 상관이 1.00이다. 팔 자세만 봐도 목표가 보이므로 정책은 이 쉬운 단서를 배웠다.",
+   "시범에서는 팔이 움직이기 시작하면, 손 위치와 물체 위치의 상관이 1.00이다. 팔 자세만 봐도 목표가 보이므로, 정책은 이 쉬운 단서를 배웠다.",
    "첫 예측이 어긋나면 팔 자세가 틀린 목표를 가리키고, 재계획은 그것을 믿는다."],
   size=26, anchor=MSO_ANCHOR.MIDDLE, gap=10)
 rect(s, L, 858, CW, 76, BAND, name="가설 띠")
@@ -445,6 +760,7 @@ T(s, L + 24, 858, CW - 48, 76, [[("가설  ", {"bold": True, "color": ACC}),
                                  ("놓친 뒤 복구를 가르치거나 (시범 쪽), 집는 순간에 영상을 쓰게 만들면 (학습 쪽) 파지 실패가 준다", {})]],
   size=26, anchor=MSO_ANCHOR.MIDDLE)
 
+section(1)
 # ================================================================ 8 실험 설계
 s = new_slide("가설과 실험 설계",
               "가설마다 한 요인만 바꾸고, 판정 규칙을 결과를 보기 전에 고정했다",
@@ -478,6 +794,7 @@ T(s, L, y0 + 8 * rh + 14, CW, 40, [[("판정  ", {"bold": True}),
                                     ("기준 3회 평균 ± 표준편차와 비교. 예측과 지지 · 기각 조건은 결과 전에 문서로 고정", {})]],
   size=24, color=INK2)
 
+section(2)
 # ================================================================ 9 시범 개입 결과
 dem = [("R′ 보정 궤적", C["R_scripted"]), ("N 확인 구간", C["N_check"]), ("G 다시 잡기", C["G_regrasp_check"])]
 s = new_slide("결과 1 — 시범을 바꾼 네 시도는 모두 기각",
@@ -507,14 +824,14 @@ for i, (hd, why) in enumerate(verd):
 # ================================================================ 10 왜 시범으로는 안 됐나
 s = new_slide("왜 시범으로는 안 됐나 — G 모델의 행동",
               "다시 닫기는 배웠다 (37 → 82%) · 그러나 첫 닫기가 더 빗나갔다 (38 → 64%)",
-              "G 평가 영상 (eval_exp_G_regrasp_check_r2, T3) 2배 확대 · 첫 닫기 전수 집계 (3회 평균) · tools/diag_grasp_recover.py",
-              "[~45초] 왼쪽 영상: G 모델이 두 번 놓치고 세 번째에 케첩을 잡는다 — 다시 잡기를 배웠다. 가운데 영상: 같은 모델이 기준 실패와 같은 "
+              "G 평가 영상 (eval_exp_G_regrasp_check_r2, T3) 2배 확대 · 첫 닫기 전수 집계 · tools/diag_grasp_recover.py",
+              "[~40초] 왼쪽 영상: G 모델이 두 번 놓치고 세 번째에 케첩을 잡는다 — 다시 잡기를 배웠다. 가운데 영상: 같은 모델이 기준 실패와 같은 "
               "seed 100000에서 13번 닫지만 매번 케첩에서 11~15 cm 떨어진 곳이다. 오른쪽 숫자: 다시 닫는 비율은 37 → 82%로 올랐지만, 첫 닫기에서 "
               "놓치는 비율이 38 → 64%로 늘어 합계는 281 → 193. 아래는 추정.")
 VW = 520
 for i, (mp4, hd, fact, at) in enumerate([
         ("zoom_G_T3_regrasp_success_seed100025.mp4", "다시 잡아 성공 · seed 100025",
-         "두 번 놓치고(6 cm · 5 cm 옆) 세 번째에 잡아 들어 올렸다", 13.5),
+         "두 번 놓치고 (6 cm · 5 cm 옆) 세 번째에 잡아 들어 올렸다", 13.5),
         ("zoom_G_T3_reclose_miss_seed100000.mp4", "다시 닫지만 계속 빗나감 · seed 100000",
          "13번 닫았지만 매번 케첩에서 11~15 cm 떨어진 곳 (영상은 앞 18초)", 9.0)]):
     x = L + i * (VW + 28)
@@ -541,11 +858,12 @@ T(s, L + 32, 716, CW - 64, 214,
    [("→ 데이터가 아니라 학습 쪽에서, 정책이 집는 순간에 영상을 쓰게 만들어야 한다", {"bold": True, "color": ACC})]],
   size=24, anchor=MSO_ANCHOR.MIDDLE, gap=8)
 
+section(3)
 # ================================================================ 11 학습 쪽 개입 ① — W · P
 s = new_slide("학습 쪽 개입 ① — W · P: 잡는 순간에 영상을 쓰게",
               "시범 500개와 학습 설정은 그대로 · 손실만 바꿨다 — 진단 2 · 3에서 나온 두 조건",
               "tools/train_variants.py · docs/run_logs/W_graspweight3_100k_train.log · P_foresight01_100k_train.log",
-              "[~50초] 둘 다 시범은 기준과 같은 500개, 바꾼 것은 손실뿐. W: 그리퍼가 닫히기 전 50 step부터 닫힌 뒤 10 step까지의 표본(전체의 21.8%) "
+              "[~45초] 둘 다 시범은 기준과 같은 500개, 바꾼 것은 손실뿐. W: 그리퍼가 닫히기 전 50 step부터 닫힌 뒤 10 step까지의 표본(전체의 21.8%) "
               "손실을 3배로 센다 — 실패의 절반이 파지이고 첫 닫기의 38%가 빗나가기 때문. P: 다음에 그리퍼가 닫힐 때의 팔 관절을 미리 맞히는 "
               "작은 머리를 붙인다 — 물체 위치가 무작위라 지금 팔 자세만으로는 답이 없어서 영상을 써야 한다(진단 3). 머리는 학습 때만 쓰고 "
               "저장 가중치에는 없어서 공식 평가는 그대로다. 공통 설정은 아래 띠.")
@@ -566,7 +884,7 @@ x = L
 rule(s, x, TOP, CWD, color=BLUE)
 T(s, x, TOP + 16, CWD, 44, [[("W 잡는 순간 가중", {"bold": True, "color": BLUE, "size": 30}), ("    박형근", {"color": MUTED})]], size=24)
 rows3(x, TOP + 76, [("진단", "실패의 47%가 파지이고 첫 닫기의 38%가 빗나간다 (진단 1 · 2). 승부처인 잡는 순간을 더 세게 배우게 한다", 72),
-                    ("바꾼 것", "앞으로 50 step(행동 묶음) 안에 그리퍼가 닫히거나 닫힌 지 10 step 안인 표본의 손실 ×3", 72)])
+                    ("바꾼 것", "그리퍼가 닫히기 전 50 step(행동 묶음 길이)부터 닫힌 뒤 10 step까지, 그 사이 표본의 손실 ×3", 72)])
 yb = TOP + 290
 T(s, x, yb - 44, 300, 36, "시범 하나 (모식도)", size=24, color=MUTED)
 T(s, x + 440, yb - 44, 210, 36, "그리퍼 닫힘", size=24, bold=True, align=PP_ALIGN.CENTER)
@@ -595,7 +913,7 @@ for (bx, bw, top, bot, tint) in [(0, 286, "행동 전문가 출력", "720차원"
       size=24, align=PP_ALIGN.CENTER, anchor=MSO_ANCHOR.MIDDLE, gap=2)
 for ax in (286, 496):
     T(s, x + ax, yb, 50, 104, "→", size=36, color=MUTED, align=PP_ALIGN.CENTER, anchor=MSO_ANCHOR.MIDDLE)
-rows3(x, TOP + 408, [("규모", "보조 머리 188,174 파라미터 · 유효 표본 38.3% (뒤에 닫힘이 남은 프레임). 머리는 학습 때만 쓰고 저장 가중치에는 "
+rows3(x, TOP + 408, [("규모", "보조 머리 188,174 파라미터. 유효 표본 38.3% (뒤에 닫힘이 남은 프레임). 머리는 학습 때만 쓰고 저장 가중치에는 "
                              "없어 공식 평가는 그대로다", 106)])
 rect(s, L, 820, CW, 104, BAND, name="W P 공통 설정")
 T(s, L + 24, 820, CW - 48, 104,
@@ -656,7 +974,7 @@ T(s, KX + 24, TOP + 520, KW - 48, 110, [[("W · P도 10만 step. ", {"bold": Tru
 
 # ================================================================ 13 결과 종합
 done = FIN is not None
-RULE = "경한 10만 step · W · P 중 공개 seed 500회 합계가 가장 높은 쪽. 동점이면 경한 → W → P"
+RULE = "경한 10만 step · W · P 중에서, 공개 seed 500회 합계가 가장 높은 쪽. 동점이면 경한 → W → P"
 s = new_slide("결과 2 — 학습 쪽 개입은 기준을 넘었다",
               (f"최종 모델 {FIN_NAME} {FIN['total']} / 500 — 기준 {B['mean']:.1f} ± {B['sd']:.1f}에서 {FIN['total'] - B['mean']:+.0f}회"
                if done else f"FP32 {JS['runs'][0]} · 10만 step {KH['runs'][0]} — W · P는 dell05에서 공식 평가 중"),
@@ -807,6 +1125,7 @@ T(s, L + 32, 846, CW - 64, 88, [[("같은 seed = 같은 물체 배치. ", {"bold
                                  ("두 영상은 공식 평가가 저장한 원본 그대로다 (자르거나 확대하지 않음)", {})]],
   size=26, anchor=MSO_ANCHOR.MIDDLE)
 
+section(4)
 # ================================================================ 16 결론과 한계
 conc = RES.get("conclusion")
 s = new_slide("결론과 한계",
@@ -852,11 +1171,38 @@ for hd, body in lims:
     T(s, RX, y + 12, RW, 130, [[(hd + " — ", {"bold": True}), (body, {})]], size=24)
     y += 146
 
-# ---------------------------------------------------------------- 쪽 번호 (표지 제외, 템플릿과 같은 "NN / TT")
-total = len(PAGES) + 1
-for i, sl in enumerate(PAGES, start=2):
-    T(sl, 1608, 988, 200, 36, f"{i:02d} / {total:02d}", size=24, color=FAINT, font=MONO, align=PP_ALIGN.RIGHT,
-      name="쪽 번호")
+# ---------------------------------------------------------------- 마무리
+ORDER = {sl.slide_id: k for k, sl in enumerate(prs.slides, start=1)}
+total = len(ORDER)
+CUR["sec"] = None
+for k, (num, nm, desc) in enumerate(SECTIONS):  # 목차 장
+    pages = sorted(ORDER[sid] for sid, sec in SEC_OF.items() if sec == k)
+    y = TOP + 16 + k * 128
+    rect(TOC, L, y, CW, 1, LINE)
+    T(TOC, L, y + 20, 130, 88, num, size=52, color=ACC, font=MONO, anchor=MSO_ANCHOR.MIDDLE)
+    T(TOC, L + 150, y + 20, 600, 88, nm, size=44, bold=True, font=SERIF, anchor=MSO_ANCHOR.MIDDLE)
+    T(TOC, L + 780, y + 20, 640, 88, desc, size=26, color=INK2, anchor=MSO_ANCHOR.MIDDLE)
+    T(TOC, R - 240, y + 20, 240, 88, f"{pages[0]:02d}" + (f" – {pages[-1]:02d}" if len(pages) > 1 else ""), size=24,
+      color=FAINT, font=MONO, align=PP_ALIGN.RIGHT, anchor=MSO_ANCHOR.MIDDLE)
+rect(TOC, L, TOP + 16 + len(SECTIONS) * 128, CW, 1, LINE)
+for k, sl in DIVIDERS.items():  # 섹션 구분 장의 '이 섹션의 장'
+    titles = SEC_TITLES.get(k, [])
+    step = 96 if len(titles) <= 4 else 88
+    y0 = max(300, 525 - (52 + step * len(titles)) // 2)  # 장 수가 적으면 왼쪽 제목 높이에 맞춰 가운데로
+    T(sl, 1080, y0, 616, 40, "이 섹션의 장", size=24, color=MUTED, bold=True)
+    y = y0 + 52
+    for t in titles:
+        rect(sl, 1080, y, 616, 1, LINE)
+        T(sl, 1080, y + 12, 616, 76, t.replace(" — ", ": ", 1) if len(titles) > 3 else t, size=24, color=INK2)
+        y += step
+for sl in NUMBERED:  # 쪽 번호 (표지·구분 장 제외, 템플릿과 같은 "NN / TT")
+    T(sl, 1608, 988, 200, 36, f"{ORDER[sl.slide_id]:02d} / {total:02d}", size=24, color=FAINT, font=MONO, align=PP_ALIGN.RIGHT,
+      name="쪽 번호", wrap=False)
+autoplay_loop()
+bad = [(ORDER[sl.slide_id], nm, nh, h, mw, w) for sl, nm, nh, h, mw, w in CHECKS if nh > h + 1 or mw > w + 1]
+for pg, nm, nh, h, mw, w in sorted(bad, key=lambda r: r[0]):
+    print(f"  넘침 {pg:02d}장 [{nm}] 높이 {nh:.0f}/{h:.0f} 폭 {mw:.0f}/{w:.0f}")
+print(f"글상자 {len(CHECKS)}개 중 넘침 {len(bad)}개")
 
 prs.core_properties.title = "12조 RB-Y1 SmolVLA 성공률 향상 연구"
 prs.core_properties.author = "12조"
