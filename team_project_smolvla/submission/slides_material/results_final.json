@@ -34,5 +34,7 @@
  "success_video": "reports/assets/T3_success_seed100000_W100k.mp4",
  "success_video_caption": "같은 장면에서 케첩을 잡아 들어 올려 바구니에 넣는다 (21.2초)",
  "success_video_poster_sec": 8.0,
- "success_video_source": "W 평가 영상 (dell05 eval_W_graspweight3_100k_b, T3)"
+ "success_video_source": "W 평가 영상 (dell05 eval_W_graspweight3_100k_b, T3)",
+ "final_md5": "80001f7fc23b54dbf210efe50bd3696a",
+ "_md5_source": "submission/12조_2_eval_command.txt · RTX 6000 exp_W_graspweight3_100k/checkpoints/100000 에서 md5sum 으로 다시 확인 (12/15)"
 }

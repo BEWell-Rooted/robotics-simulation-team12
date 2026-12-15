@@ -925,7 +925,7 @@ rect(s, L, 820, CW, 104, BAND, name="W P 공통 설정")
 T(s, L + 24, 820, CW - 48, 104,
   [[("W · P 공통  ", {"bold": True, "color": INK}),
     ("smolvla_base에서 시작 · 10만 step · batch 16 · 학습 seed 1000 · cosine 학습률 감쇠 (감쇠 구간도 10만 step)", {})],
-   "VRAM 상한 7.5 GB (실제 최대 6.1 GB) · RTX 6000에서 둘을 동시에 약 16시간 · Baseline과 다른 것은 step 수와 손실뿐 · 평가는 공식 스크립트 그대로"],
+   "학습 VRAM 최대 6.1 GB (상한 7.5 GB) · 평가 VRAM 약 4.9 GB · RTX 6000에서 동시에 약 16시간 · Baseline과 다른 것은 step 수와 손실뿐"],
   size=24, color=INK2, anchor=MSO_ANCHOR.MIDDLE, gap=4)
 
 # ================================================================ 12 학습 쪽 개입 ② — FP32 · 10만 step
@@ -1027,6 +1027,9 @@ if done:
     callout(s, 1200, TOP, 608, 220, name="최종 모델", color=BLUE, tint=BLUE_T)
     T(s, 1232, TOP + 14, 560, 96, f"{fin_tot} / 500", size=72, color=BLUE, font=MONO, anchor=MSO_ANCHOR.MIDDLE)
     T(s, 1232, TOP + 118, 560, 90, [[(f"최종 모델 = {FIN_NAME}", {"bold": True, "size": 26})], where], size=24, color=INK2, gap=4)
+    if RES.get("final_md5"):  # 제출 가중치 model.safetensors 의 md5 (submission/12조_2_eval_command.txt)
+        T(s, 1200, TOP + 228, 608, 30, f"가중치 md5 {RES['final_md5']}", size=20, color=MUTED, font=MONO, wrap=False,
+          name="최종 모델 md5")
     why = RES.get("summary_lines")
     if not why and FINAL == "W":
         why = [[("왜 W인가 — 결과를 본 뒤의 결정", {"bold": True, "size": 26})],
@@ -1035,8 +1038,8 @@ if done:
                f"② 처음 정한 규칙 (W · P 중 합계가 높은 쪽)으로도 W {W_RES['total']} > P {P_RES['total']}",
                "③ 10만 step은 환경 B의 값이다. 학습 길이 효과를 보여 주는 대조군으로 둔다"]
     if why:
-        card(s, 1200, TOP + 244, 608, 426, name="최종 모델 선택 이유")
-        T(s, 1232, TOP + 244, 544, 426, why, size=24, anchor=MSO_ANCHOR.MIDDLE, gap=8)
+        card(s, 1200, TOP + 270, 608, 400, name="최종 모델 선택 이유")
+        T(s, 1232, TOP + 270, 544, 400, why, size=24, anchor=MSO_ANCHOR.MIDDLE, gap=8)
 else:
     done = FIN is not None          # W · P 의 500회 전체 값이 있다
     interim = INT is not None       # 22:00 중간값만 있다
