@@ -14,6 +14,85 @@
    "T8": 47,
    "T9": 31,
    "T10": 33
+  },
+  "stages": {
+   "approach": 0,
+   "grasp": 50,
+   "transport": 30,
+   "place_manipulate": 30,
+   "timeout": 3
+  },
+  "stages_per_task": {
+   "T1": {
+    "approach": 0,
+    "grasp": 0,
+    "transport": 1,
+    "place_manipulate": 1,
+    "timeout": 0
+   },
+   "T2": {
+    "approach": 0,
+    "grasp": 7,
+    "transport": 1,
+    "place_manipulate": 0,
+    "timeout": 0
+   },
+   "T3": {
+    "approach": 0,
+    "grasp": 16,
+    "transport": 7,
+    "place_manipulate": 0,
+    "timeout": 0
+   },
+   "T4": {
+    "approach": 0,
+    "grasp": 0,
+    "transport": 0,
+    "place_manipulate": 10,
+    "timeout": 0
+   },
+   "T5": {
+    "approach": 0,
+    "grasp": 0,
+    "transport": 0,
+    "place_manipulate": 4,
+    "timeout": 0
+   },
+   "T6": {
+    "approach": 0,
+    "grasp": 0,
+    "transport": 0,
+    "place_manipulate": 0,
+    "timeout": 0
+   },
+   "T7": {
+    "approach": 0,
+    "grasp": 17,
+    "transport": 5,
+    "place_manipulate": 4,
+    "timeout": 1
+   },
+   "T8": {
+    "approach": 0,
+    "grasp": 1,
+    "transport": 0,
+    "place_manipulate": 0,
+    "timeout": 2
+   },
+   "T9": {
+    "approach": 0,
+    "grasp": 4,
+    "transport": 4,
+    "place_manipulate": 11,
+    "timeout": 0
+   },
+   "T10": {
+    "approach": 0,
+    "grasp": 5,
+    "transport": 12,
+    "place_manipulate": 0,
+    "timeout": 0
+   }
   }
  },
  "P": {
@@ -29,6 +108,13 @@
    "T8": 50,
    "T9": 37,
    "T10": 29
+  },
+  "stages": {
+   "approach": 3,
+   "grasp": 69,
+   "transport": 23,
+   "place_manipulate": 23,
+   "timeout": 3
   }
  },
  "success_video": "reports/assets/T3_success_seed100000_W100k.mp4",
@@ -36,5 +122,13 @@
  "success_video_poster_sec": 8.0,
  "success_video_source": "W 평가 영상 (dell05 eval_W_graspweight3_100k_b, T3)",
  "final_md5": "80001f7fc23b54dbf210efe50bd3696a",
- "_md5_source": "submission/12조_2_eval_command.txt · RTX 6000 exp_W_graspweight3_100k/checkpoints/100000 에서 md5sum 으로 다시 확인 (12/15)"
+ "_md5_source": "submission/12조_2_eval_command.txt · RTX 6000 exp_W_graspweight3_100k/checkpoints/100000 에서 md5sum 으로 다시 확인 (12/15)",
+ "K_stages": {
+  "approach": 4,
+  "grasp": 58,
+  "transport": 27,
+  "place_manipulate": 9,
+  "timeout": 0
+ },
+ "_stages_source": "docs/run_logs/select_final/stages_final.json (커밋 b88b29e): 최종 판정과 같은 500회의 실패 에피소드를 원본 failure_analysis.py 판정 규칙으로 나눔. K_stages 는 경한 PC (환경 B) 의 failure_analysis.json"
 }

@@ -868,7 +868,7 @@ section(3)
 s = new_slide("학습 쪽 개입 ① — W · P: 파지 순간에 영상을 쓰게",
               "데모 500개와 학습 설정은 그대로 · 손실만 바꿨다 — 실패 분석 2 · 3에서 나온 두 조건",
               "tools/train_variants.py · docs/run_logs/W_graspweight3_100k_train.log · P_foresight01_100k_train.log",
-              "[~45초] 둘 다 데모는 Baseline과 같은 500개, 바꾼 것은 손실뿐. W: 그리퍼가 닫히기 전 50 step부터 닫힌 뒤 10 step까지의 프레임(전체의 21.8%) "
+              "[~40초] 둘 다 데모는 Baseline과 같은 500개, 바꾼 것은 손실뿐. W: 그리퍼가 닫히기 전 50 step부터 닫힌 뒤 10 step까지의 프레임(전체의 21.8%) "
               "손실을 3배로 센다 — 실패의 절반이 파지이고 첫 닫기의 38%가 빗나가기 때문. P: 다음에 그리퍼가 닫힐 때의 팔 관절을 예측하는 "
               "작은 보조 헤드를 붙인다 — 물체 위치가 무작위라 지금 관절 상태만으로는 답이 없어서 영상을 써야 한다(실패 분석 3). 보조 헤드는 학습 때만 쓰고 "
               "저장 가중치에는 없어서 공식 평가는 그대로다. 공통 설정은 아래 띠.")
@@ -1008,7 +1008,7 @@ if done:
                   + (f"같은 환경의 Baseline {B['mean']:.1f} ± {B['sd']:.1f}에서 {fin_tot - B['mean']:+.0f}회" if FINAL != "K"
                      else f"같은 환경의 Baseline {K_BASE}에서 {fin_tot - K_BASE:+d}회"),
                   "docs/run_logs/select_final/select_v3.json · numbers.json · 김경한 보고서 12/14 · docs/log_1214.md (12/15 20:02 · 20:20)",
-                  "[~50초] 막대는 평가 환경별로 묶었다. 환경 A는 dell05와 DGX Spark에서 평가했고 이 발표의 데모 500개로 학습했다: "
+                  "[~40초] 막대는 평가 환경별로 묶었다. 환경 A는 dell05와 DGX Spark에서 평가했고 이 발표의 데모 500개로 학습했다: "
                   f"Baseline {B['mean']:.1f} ± {B['sd']:.1f}에서 W {W_RES['total']}, P {P_RES['total']}. 환경 B는 경한이 같은 방법으로 데모를 따로 모아 학습하고 따로 잰 값이다: "
                   f"Baseline {K_BASE}에서 10만 step {k_total}. 같은 가중치를 두 환경에서 잰 것이 아니라서 {k_total}와 {W_RES['total']}을 그대로 견줄 수 없다. "
                   "같은 환경 안의 비교만 유효하다. 최종 모델은 W다. 같은 500회에서 10만 step이 W보다 높았다는 것을 본 뒤에 내린 결정이다. "
@@ -1124,11 +1124,71 @@ else:
           [[("최종 모델 규칙 (결과 전에 고정)", {"bold": True, "size": 26})], RULE,
            [("값이 나오면 이 장의 막대와 다음 두 장을 채운다", {"color": AMBER})]], size=24, anchor=MSO_ANCHOR.MIDDLE, gap=8)
 
+# ================================================================ 13b 실패 단계 분포의 변화 (최종 판)
+# W · P 의 단계별 실패 수가 있을 때만 만든다 (results_final.json 의 W.stages · P.stages · K_stages).
+if done and W_RES.get("stages") and P_RES.get("stages"):
+    SW, SP, SK_ = W_RES["stages"], P_RES["stages"], RES.get("K_stages")
+    bw = lambda k: (round(st[k]), stage_of(SW, k))
+    (g_b, g_w), (p_b, p_w), (t_b, t_w) = bw("grasp"), bw("place_manipulate"), bw("transport")
+    half = "으로 절반" if g_w <= st["grasp"] / 2 else ""
+    same_t = "으로 그대로" if abs(t_w - t_b) <= 2 else ""
+    msg_st = (f"W: 파지 실패 {g_b} → {g_w}{half} · 배치·조작 {p_b} → {p_w} · 운반은 {t_b} → {t_w}{same_t}")
+    wpt = W_RES.get("stages_per_task") or {}
+    rest = ""
+    if wpt:
+        top_g = sorted(TASKS, key=lambda t: -wpt[t]["grasp"])[:2]
+        top_t = max(TASKS, key=lambda t: wpt[t]["transport"])
+        rest = (f" W에 남은 파지 실패는 {top_g[0]} {wpt[top_g[0]]['grasp']} · {top_g[1]} {wpt[top_g[1]]['grasp']}에 몰려 있고, "
+                f"운반 실패는 {top_t}이 {wpt[top_t]['transport']}으로 가장 많다.")
+    s = new_slide("어느 단계가 줄었나 — 실패 단계 분포의 변화", msg_st,
+                  "docs/run_logs/select_final/stages_final.json · numbers.json",
+                  "[~30초] 실패 분석 1과 같은 자동 판정 규칙(failure_analysis.py)으로, 최종 판정과 같은 500회의 실패를 단계별로 나눴다. "
+                  f"{msg_st}. P는 파지 {stage_of(SP, 'grasp')}, 배치·조작 {stage_of(SP, 'place_manipulate')}."
+                  + (f" 10만 step(환경 B, 경한 측정)은 파지 {stage_of(SK_, 'grasp')}, 배치·조작 {stage_of(SK_, 'place_manipulate')}." if SK_ else "")
+                  + rest + " Baseline은 3회 평균, 나머지는 평가 1회다.")
+    T(s, L, TOP, CW, 36, "실패 수 / 500 · Baseline은 3회 평균, 나머지는 평가 1회 · Baseline과 같은 자동 판정 규칙"
+                         + (" · 10만 step은 환경 B" if SK_ else ""), size=24, color=MUTED)
+    ser_st = [("Baseline 2.5만 (A)", [st[k] for k, _ in STAGES], BAR, "0.0"),
+              ("W 10만 (A)", [stage_of(SW, k) for k, _ in STAGES], BLUE, "0"),
+              ("P 10만 (A)", [stage_of(SP, k) for k, _ in STAGES], C_P, "0")]
+    if SK_:
+        ser_st.append(("10만 step (B)", [stage_of(SK_, k) for k, _ in STAGES], C_K, "0"))
+    cd = CategoryChartData()
+    cd.categories = [nm for _, nm in STAGES]
+    for nm, v, _, _ in ser_st:
+        cd.add_series(nm, v)
+    gf = s.shapes.add_chart(XL_CHART_TYPE.COLUMN_CLUSTERED, E(L), E(TOP + 40), E(CW), E(460), cd)
+    gf.name = "실패 단계 변화 차트"
+    ch = gf.chart
+    style_chart(ch, legend=True)
+    ch.value_axis.minimum_scale, ch.value_axis.maximum_scale, ch.value_axis.major_unit = 0, 120, 20
+    ch.plots[0].gap_width = 70
+    ch.plots[0].overlap = 0
+    for sr, (_, _, col, fmt) in zip(ch.plots[0].series, ser_st):
+        sr.format.fill.solid()
+        sr.format.fill.fore_color.rgb = col
+        labels(sr, fmt=fmt)
+    # Baseline → 최종 모델(W) 의 변화만 큰 숫자로
+    ty, th = TOP + 524, 136
+    rect(s, L, ty, CW, th, BAND, name="Baseline → W 요약")
+    T(s, L + 28, ty, 250, th, [[("Baseline → W", {"bold": True})], [("환경 A", {"color": MUTED})]], size=24,
+      anchor=MSO_ANCHOR.MIDDLE, gap=2)
+    tiles = [("파지", g_b, g_w), ("배치·조작", p_b, p_w), ("운반", t_b, t_w),
+             ("실패 합계", round(tot_fail), sum(stage_of(SW, k) for k, _ in STAGES))]
+    tw_ = (CW - 290) / 4
+    for i, (nm, a, b) in enumerate(tiles):
+        tx_ = L + 290 + i * tw_
+        if i:
+            rect(s, tx_ - 20, ty + 24, 1, th - 48, BAR_L)
+        T(s, tx_, ty + 18, tw_ - 30, 36, nm, size=24, color=INK2)
+        T(s, tx_, ty + 56, tw_ - 30, 64, [[(f"{a} → ", {"color": INK2}), (str(b), {"color": BLUE, "bold": True})]], size=44,
+          font=MONO, anchor=MSO_ANCHOR.MIDDLE, wrap=False)
+
 # ================================================================ 14 task별 · 실패 단계 변화
 g0, p0 = st["grasp"], st["place_manipulate"]
 kpt = (K_RES or KH)["per_task"]
 if done:
-    # 최종 판: task별 성공 수와, 최종 모델과 다른 두 모델의 차이 (실패 단계별 값은 W · P 에 없다)
+    # 최종 판: task별 성공 수와, 최종 모델과 다른 두 모델의 차이 (실패 단계는 앞 장 13b)
     PT = {"W": W_RES["per_task"], "P": P_RES["per_task"], "K": kpt}
     TAG = {"W": "W", "P": "P", "K": "10만"}
     ENV = {"W": "A", "P": "A", "K": "B"}
@@ -1141,9 +1201,9 @@ if done:
                                     f"{lo_desc}{' · '.join(lo)}에서는 가장 낮다")
     s = new_slide("어디가 나아졌나 — task별 성공 수", msg19,
                   "docs/run_logs/select_final/select_v3.json · numbers.json · 김경한 보고서 12/14",
-                  "[~40초] 왼쪽: task별 성공 수. Baseline에서 낮았던 T3 · T7 · T10이 세 모델 모두에서 올랐다. 오른쪽: 최종 모델과 다른 두 모델의 "
+                  "[~30초] 왼쪽: task별 성공 수. Baseline에서 낮았던 T3 · T7 · T10이 세 모델 모두에서 올랐다. 오른쪽: 최종 모델과 다른 두 모델의 "
                   f"차이. {msg19}. 같은 환경(A)의 비교는 W와 P 사이이고, 10만 step과의 차이는 환경이 달라 참고 값이다. "
-                  "방법마다 강한 task가 다르다는 점이 향후 과제(MoE)로 이어진다. W · P의 실패 단계별 값은 아직 집계하지 않았다.")
+                  "방법마다 강한 task가 다르다는 점이 향후 과제(MoE)로 이어진다.")
     series = [("Baseline 2.5만 (A)", [B["per_task_mean"][t] for t in TASKS], BAR)]
     for k, nm, col in (("W", "W 10만 (A)", BLUE), ("P", "P 10만 (A)", C_P), ("K", "10만 step (B)", C_K)):
         series.append((nm, [PT[k][t] for t in TASKS], col))  # 모델별 고정색 (18장 막대와 같다)
@@ -1338,7 +1398,7 @@ conc = RES.get("conclusion")
 s = new_slide("결론과 한계",
               "실패의 중심은 파지 순간 — 데모가 아니라 학습 방식을 바꿔야 줄었다",
               "docs/log_1214.md · docs/prereg.md · numbers.json · 그림 출처: AtomicVLA (arXiv:2603.07648, CC BY 4.0)",
-              "[~45초] 결론: 실패의 중심은 파지 순간(영상보다 관절 상태를 따름), 데모 쪽 네 시도는 기각, 학습 쪽 개입은 Baseline을 넘음. 최종 모델은 W다 — 실패 분석에서 나온 방법이고, "
+              "[~40초] 결론: 실패의 중심은 파지 순간(영상보다 관절 상태를 따름), 데모 쪽 네 시도는 기각, 학습 쪽 개입은 Baseline을 넘음. 최종 모델은 W다 — 실패 분석에서 나온 방법이고, "
               "같은 500회에서 10만 step 402가 더 높았다는 것을 본 뒤에 내린 결정이라는 점을 밝힌다. "
               "한계: W · P · 10만 step은 평가 1회라 표준편차가 없다(Baseline 3회의 SD 5.0이 참고 폭). 평가 환경마다 Baseline이 다르다 — 환경 A는 281.3(3회), "
               "경한이 같은 방법으로 데모를 따로 모아 학습하고 잰 환경 B는 303(1회), 준성 환경은 기록이 없다. 같은 가중치를 여러 환경에서 잰 것이 아니라서 이 차이에는 "
