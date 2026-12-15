@@ -770,7 +770,7 @@ section(1)
 # ================================================================ 8 실험 설계
 s = new_slide("가설과 실험 설계",
               "가설마다 한 요인만 바꾸고, 판정 규칙을 결과를 보기 전에 고정했다",
-              "docs/prereg.md · docs/log_1214.md (최종 모델 규칙 12/15 17:50)",
+              "docs/prereg.md · docs/log_1214.md (최종 모델 결정 12/15 20:20)",
               "[~30초] 과제 고정 조건은 맨 위 한 줄. 겨냥한 원인마다 조건 하나, 바꾼 것 하나. 위 네 줄은 데모(데이터) 쪽, 아래 네 줄은 학습 쪽. "
               "판정은 Baseline 3회 평균 ± 표준편차와 비교하고, 예측과 지지 · 기각 조건은 결과 전에 적어 두었다.")
 rect(s, L, TOP, CW, 88, BAND, name="고정 조건")
@@ -935,7 +935,8 @@ s = new_slide("학습 쪽 개입 ② — FP32 정밀도 · 학습량 10만 step"
               "[~40초] FP32(준성): 전체 모델이 아니라 학습되는 약 1억 개(action expert · state projection)와 Adam 상태만 FP32로 바꿨다. 동결 VLM 약 3.5억 개는 "
               "BF16 그대로이고 AMP는 껐다. BF16은 유효 비트가 8개뿐이라 작은 갱신이 반올림으로 사라질 수 있다는 가설. RTX 3080 12 GB에서 3시간 4분, 학습 VRAM 최대 7,370 MiB. "
               "321/500은 저장한 정밀도를 복원하는 변경 로더로 잰 값이고, 원본 로더로 잰 공식 평가 점수는 없다. 그래서 공식 평가 값과 나란히 비교하지 않는다. "
-              "10만 step(경한): 2.5만 → 5만 → 10만으로 303 → 339 → 402. W · P도 10만 step이라 이 값이 비교 대상이다.")
+              "10만 step(경한): 2.5만 → 5만 → 10만으로 303 → 339 → 402. 경한이 데모를 따로 모아 학습하고 따로 평가한 값(환경 B)이다. "
+              "W · P와 같은 10만 step 설정이라 학습 길이 효과를 보여 주는 대조군이지만, 환경이 달라 그대로 견줄 수는 없다.")
 FW = 1000
 rule(s, L, TOP, FW)
 T(s, L, TOP + 16, FW, 44, [[("FP32 정밀도", {"bold": True, "size": 30}), ("    오준성", {"color": MUTED})]], size=24)
@@ -964,8 +965,8 @@ KX = L + FW + 64
 KW = R - KX
 rule(s, KX, TOP, KW)
 T(s, KX, TOP + 16, KW, 44, [[("학습량 10만 step", {"bold": True, "size": 30}), ("    김경한", {"color": MUTED})]], size=24)
-T(s, KX, TOP + 76, KW, 110, "2.5만 → 5만 → 10만 step. 학습률 감쇠 구간도 전체 step에 맞췄다. 나머지는 Baseline과 같다", size=24)
-T(s, KX, TOP + 200, KW, 36, "10 task 합계 / 500 · 평가 1회", size=24, color=MUTED)
+T(s, KX, TOP + 76, KW, 110, "2.5만 → 5만 → 10만 step. 학습률 감쇠 구간도 전체 step에 맞췄다. 경한이 데모를 따로 모아 학습하고 따로 평가했다 (환경 B)", size=24)
+T(s, KX, TOP + 200, KW, 36, "10 task 합계 / 500 · 평가 1회 · 환경 B", size=24, color=MUTED)
 hbars(s, KX, TOP + 250, [{"label": "2.5만", "value": 303, "text": "303", "color": BAR},
                          {"label": "5만", "value": 339, "text": "339", "color": BAR2},
                          {"label": "10만", "value": KH["runs"][0], "text": str(KH["runs"][0]), "color": ACC, "bold": True,
@@ -973,205 +974,335 @@ hbars(s, KX, TOP + 250, [{"label": "2.5만", "value": 303, "text": "303", "color
       label_w=90, max_w=400, vmax=500, bar_h=48, gap=18, value_w=90)
 T(s, KX, TOP + 456, KW, 40, "파지 실패 111 → 58건 (경한 보고서)", size=24, color=INK2)
 rect(s, KX, TOP + 520, KW, 110, BAND, name="10만 step 비교 대상")
-T(s, KX + 24, TOP + 520, KW - 48, 110, [[("W · P도 10만 step. ", {"bold": True}),
-                                         ("방법의 효과와 학습량의 효과를 가르는 비교 대상이 이 값이다", {})]],
+T(s, KX + 24, TOP + 520, KW - 48, 110, [[("W · P와 같은 10만 step 설정. ", {"bold": True}),
+                                         ("학습 길이의 효과를 보여 주는 대조군이다. 환경이 달라 W · P와 그대로 견줄 수는 없다", {})]],
   size=24, anchor=MSO_ANCHOR.MIDDLE)
 
 # ================================================================ 13 결과 종합
 done = FIN is not None          # W · P 의 500회 전체 값이 있다
-interim = INT is not None       # 22:00 중간값만 있다
+interim = INT is not None       # 중간값만 있다
 SC = INT["score"] if interim else None
 N_INT = INT["n_common"] if interim else 0
-RULE = ("12/15 22:00의 dell05 중간값 기준. W · P가 둘 다 끝낸 같은 에피소드에서 10만 step · W · P의 성공 수를 비교한다. "
-        "동점이면 경한 → W → P")
-if done:
-    msg18 = (f"최종 모델 {FIN_NAME} {FIN['total']} / 500 — Baseline {B['mean']:.1f} ± {B['sd']:.1f}에서 "
-             f"{FIN['total'] - B['mean']:+.0f}회")
-elif interim:
-    msg18 = (f"22:00 중간값 · 같은 에피소드 {N_INT}회: 10만 step {SC['K']} · W {SC['W']} · P {SC['P']} — "
-             f"최종 모델 = {FIN_NAME}")
-else:
-    msg18 = f"10만 step {KH['runs'][0]} / 500 — W · P는 dell05에서 공식 평가 중"
-s = new_slide("결과 2 — 학습 쪽 개입은 Baseline을 넘었다", msg18,
-              "numbers.json · 김경한 보고서 12/14 · dell05 공식 평가 (eval_*_100k_b) · docs/log_1214.md (12/15 17:50 규칙)",
-              "[~40초] Baseline은 3회 평균, 나머지는 1회. 10만 step은 다른 머신에서 쟀다(같은 Baseline이 머신에 따라 281~303). "
-              "W · P는 dell05에서 공식 스크립트로 평가한다. 최종 모델은 결과를 보기 전에 정한 규칙으로 골랐다: 12/15 22:00의 dell05 중간값으로, "
-              "W · P가 둘 다 끝낸 같은 에피소드에서 10만 step · W · P의 성공 수를 비교. 중간값이라 비교 집합이 어려운 task에 몰려 있고, "
-              "10만 step은 다른 머신 값이라는 치우침이 있다. dell05 평가는 끝까지 돌려 500회 전체 값으로 바꾼다. "
-              "FP32 321은 변경 로더 측정이라 공식 평가가 아니어서 이 비교에 넣지 않았다.")
-T(s, L, TOP, 1000, 36, "10 task 합계 / 500 · Baseline은 3회 평균 ± 표준편차, 나머지는 평가 1회", size=24, color=MUTED)
 kfin = (done or interim) and FINAL == "K"
 k_total = K_RES["total"] if K_RES else KH["runs"][0]
-rows = [{"label": "Baseline 2.5만 step", "value": B["mean"], "text": f"{B['mean']:.1f} ± {B['sd']:.1f}", "color": BAR},
-        {"label": RES.get("K_label", "10만 step (재평가)") if K_RES else "10만 step", "value": k_total,
-         "text": str(k_total) + ("  ← 최종" if (kfin and done) else ""), "color": BLUE if kfin else BAR2, "bold": kfin,
-         "vcolor": BLUE if kfin else INK}]
-if interim:
-    hbars(s, L, TOP + 56, rows, label_w=340, max_w=440, vmax=500, bar_h=52, gap=20, value_w=260, size=26)
-    y2 = TOP + 216
-    rect(s, L, y2 - 14, 1050, 1, LINE)
-    T(s, L, y2, 1050, 36, f"같은 에피소드 {N_INT}회의 성공 수 · dell05 12/15 22:00 중간값", size=24, color=MUTED)
-    rows2 = []
-    for k, nm in (("K", "10만 step"), ("W", "W 파지 프레임 가중 10만"), ("P", "P 파지 자세 예측 10만")):
-        fin = FINAL == k
-        rows2.append({"label": nm, "value": SC[k], "text": f"{SC[k]} / {N_INT}" + ("  ← 최종" if fin else ""),
-                      "color": BLUE if fin else BAR2, "bold": fin, "vcolor": BLUE if fin else INK})
-    yend = hbars(s, L, y2 + 48, rows2, label_w=340, max_w=440, vmax=max(1, N_INT), bar_h=52, gap=20, value_w=300, size=26)
-else:
-    for k, nm, r in (("W", "W 파지 프레임 가중 10만", W_RES), ("P", "P 파지 자세 예측 10만", P_RES)):
-        if r:
-            fin = done and FINAL == k
-            rows.append({"label": nm, "value": r["total"], "text": str(r["total"]) + ("  ← 최종" if fin else ""),
-                         "color": BLUE, "bold": fin, "vcolor": BLUE})
-        else:
-            rows.append({"label": nm, "pending": True, "text": "dell05 평가 중"})
-    yend = hbars(s, L, TOP + 64, rows, label_w=340, max_w=440, vmax=500, bar_h=68, gap=32, value_w=260, size=26)
-T(s, L, yend + 32, 1050, 160,
-  [f"참고: 학습부 FP32 (준성) {JS['runs'][0]} / 500은 변경 로더 측정이라 공식 평가가 아니다. 위 값들과 나란히 비교하지 않는다",
-   "10만 step은 다른 머신에서 잰 값 (같은 Baseline이 머신에 따라 281~303). W · P는 dell05 (RTX 3090), 공식 스크립트"],
-  size=24, color=MUTED, gap=8, name="결과 주석")
+K_BASE = 303  # 환경 B (경한 측정)의 Baseline 2.5만 step 1회 — 김경한 보고서 12/14 · docs/log_1214.md 12/15 20:20
 if done:
-    where = RES.get("final_where", "평가 1회" if (FINAL == "K" and not K_RES) else "dell05 공식 평가 1회차")
+    # 최종 판 (12/15 20:20): 막대를 평가 환경별로 묶는다. 같은 환경 안의 비교만 유효하다.
+    fin_tot = FIN["total"]
+    s = new_slide("결과 2 — 학습 쪽 개입은 Baseline을 넘었다",
+                  f"최종 모델 {FIN_NAME} {fin_tot} / 500 — "
+                  + (f"같은 환경의 Baseline {B['mean']:.1f} ± {B['sd']:.1f}에서 {fin_tot - B['mean']:+.0f}회" if FINAL != "K"
+                     else f"같은 환경의 Baseline {K_BASE}에서 {fin_tot - K_BASE:+d}회"),
+                  "docs/run_logs/select_final/select_v3.json · numbers.json · 김경한 보고서 12/14 · docs/log_1214.md (12/15 20:02 · 20:20)",
+                  "[~50초] 막대는 평가 환경별로 묶었다. 환경 A는 dell05와 DGX Spark에서 평가했고 이 발표의 데모 500개로 학습했다: "
+                  f"Baseline {B['mean']:.1f} ± {B['sd']:.1f}에서 W {W_RES['total']}, P {P_RES['total']}. 환경 B는 경한이 데모를 따로 모아 학습하고 따로 잰 값이다: "
+                  f"Baseline {K_BASE}에서 10만 step {k_total}. 같은 가중치를 두 환경에서 잰 것이 아니라서 {k_total}와 {W_RES['total']}을 그대로 견줄 수 없다. "
+                  "같은 환경 안의 비교만 유효하다. 최종 모델은 W다. 같은 500회에서 10만 step이 W보다 높았다는 것을 본 뒤에 내린 결정이다. "
+                  "이유는 셋: 실패 분석에서 나온 방법이고, 처음 정한 규칙(W · P 중 합계가 높은 쪽)으로도 W이고, 10만 step은 학습 길이 효과를 보여 주는 "
+                  "대조군이기 때문이다. W · P · 10만 step은 평가 1회라 표준편차가 없다. Baseline 3회의 표준편차 5.0이 참고 폭이다. "
+                  "W · P의 T9는 순차 공식 평가와 seed를 나눠 돈 평가를 합친 값이다.")
+    T(s, L, TOP, 1050, 36, "10 task 합계 / 500 · 같은 공개 seed 500회 · Baseline은 3회 평균 ± 표준편차, 나머지는 평가 1회",
+      size=24, color=MUTED)
+    T(s, L, TOP + 50, 1050, 36, [[("환경 A", {"bold": True}),
+                                   ("   dell05 · DGX Spark에서 평가 · 이 발표의 데모 500개로 학습", {"color": MUTED})]], size=24)
+    rowsA = [{"label": "Baseline 2.5만 step", "value": B["mean"], "text": f"{B['mean']:.1f} ± {B['sd']:.1f}", "color": BAR}]
+    for k, nm, r in (("W", "W 파지 프레임 가중 10만", W_RES), ("P", "P 파지 자세 예측 10만", P_RES)):
+        fin = FINAL == k
+        rowsA.append({"label": nm, "value": r["total"], "text": str(r["total"]) + ("  ← 최종" if fin else ""),
+                      "color": BLUE if fin else BAR2, "bold": fin, "vcolor": BLUE if fin else INK})
+    ya = hbars(s, L, TOP + 96, rowsA, label_w=340, max_w=440, vmax=500, bar_h=46, gap=14, value_w=260, size=26)
+    rect(s, L, ya + 18, 1050, 1, LINE)
+    T(s, L, ya + 30, 1050, 36, [[("환경 B", {"bold": True}),
+                                  ("   경한 측정 · 데모를 따로 모아 학습", {"color": MUTED})]], size=24)
+    rowsB = [{"label": "Baseline 2.5만 step", "value": K_BASE, "text": str(K_BASE), "color": BAR},
+             {"label": "10만 step", "value": k_total, "text": str(k_total) + ("  ← 최종" if kfin else ""),
+              "color": BLUE if kfin else BAR2, "bold": kfin, "vcolor": BLUE if kfin else INK}]
+    yb = hbars(s, L, ya + 76, rowsB, label_w=340, max_w=440, vmax=500, bar_h=46, gap=14, value_w=260, size=26)
+    T(s, L, yb + 24, 1050, 150,
+      [f"같은 환경 안의 비교만 유효하다. 두 환경은 데모 · 학습 · 평가 기기가 모두 달라 {k_total}와 {W_RES['total']}을 그대로 견줄 수 없다",
+       "W · P의 T9는 순차 공식 평가와 seed를 나눠 돈 평가를 합친 값이다 (공개 seed는 같다). 나머지 task는 공식 스크립트 그대로"],
+      size=24, color=MUTED, gap=8, name="결과 주석")
+    where = RES.get("final_where", f"환경 A · 평가 1회 · Baseline 대비 {fin_tot - B['mean']:+.0f}회" if FINAL != "K"
+                    else f"환경 B · 평가 1회 · Baseline 대비 {fin_tot - K_BASE:+d}회")
     callout(s, 1200, TOP, 608, 220, name="최종 모델", color=BLUE, tint=BLUE_T)
-    T(s, 1232, TOP + 14, 560, 96, f"{FIN['total']} / 500", size=72, color=BLUE, font=MONO, anchor=MSO_ANCHOR.MIDDLE)
+    T(s, 1232, TOP + 14, 560, 96, f"{fin_tot} / 500", size=72, color=BLUE, font=MONO, anchor=MSO_ANCHOR.MIDDLE)
     T(s, 1232, TOP + 118, 560, 90, [[(f"최종 모델 = {FIN_NAME}", {"bold": True, "size": 26})], where], size=24, color=INK2, gap=4)
-    lines = RES.get("summary_lines") or []
-    if lines:
-        ch_ = min(426, 56 + 76 * len(lines))  # 줄 수에 맞춘 카드 높이 (한 줄이 두 줄로 넘어가도 들어가게)
-        card(s, 1200, TOP + 244, 608, ch_, name="결과 요약")
-        T(s, 1232, TOP + 244, 544, ch_, lines, size=24, anchor=MSO_ANCHOR.MIDDLE, gap=10)
-elif interim:
-    callout(s, 1200, TOP, 608, 220, name="최종 모델 (중간값)", color=BLUE, tint=BLUE_T)
-    T(s, 1232, TOP + 14, 560, 96, f"{SC[FINAL]} / {N_INT}", size=72, color=BLUE, font=MONO, anchor=MSO_ANCHOR.MIDDLE)
-    T(s, 1232, TOP + 118, 560, 90, [[(f"최종 모델 = {FIN_NAME}", {"bold": True, "size": 26})],
-                                     f"같은 에피소드 {N_INT}회 · 22:00 중간값"], size=24, color=INK2, gap=4)
-    card(s, 1200, TOP + 244, 608, 426, name="제출 규칙")
-    T(s, 1232, TOP + 244, 544, 426,
-      [[("최종 모델 규칙 (결과 전에 고정)", {"bold": True, "size": 26})], RULE,
-       [("중간값의 한계", {"bold": True})],
-       "10만 step은 다른 머신 값이다. 비교 집합이 먼저 돌린 어려운 task에 몰려 있다",
-       [("dell05 평가는 끝까지 돌려 500회 전체 값으로 바꾼다", {"color": AMBER})]], size=24, anchor=MSO_ANCHOR.MIDDLE, gap=8)
+    why = RES.get("summary_lines")
+    if not why and FINAL == "W":
+        why = [[("왜 W인가 — 결과를 본 뒤의 결정", {"bold": True, "size": 26})],
+               [(f"같은 500회에서 10만 step {k_total}가 W {W_RES['total']}보다 높았다", {"bold": True, "color": AMBER})],
+               f"① 실패 분석에서 나온 방법이다. 실패 {tot_fail:.0f}회 중 파지가 {st['grasp']:.0f}회이고, W는 그 파지 순간의 손실 비중을 높인다",
+               f"② 처음 정한 규칙 (W · P 중 합계가 높은 쪽)으로도 W {W_RES['total']} > P {P_RES['total']}",
+               "③ 10만 step은 환경 B의 값이다. 학습 길이 효과를 보여 주는 대조군으로 둔다"]
+    if why:
+        card(s, 1200, TOP + 244, 608, 426, name="최종 모델 선택 이유")
+        T(s, 1232, TOP + 244, 544, 426, why, size=24, anchor=MSO_ANCHOR.MIDDLE, gap=8)
 else:
-    callout(s, 1200, TOP, 608, 250, name="중간값", color=AMBER, tint=AMBER_T)
-    T(s, 1232, TOP, 544, 250,
-      [[("중간값 (공식 수치 아님)", {"bold": True, "color": AMBER, "size": 26})],
-       [("W 83% · P 82%", {"font": MONO, "size": 44, "color": INK})],
-       "Spark에서 먼저 끝난 회차 (task당 8~27회). 같은 seed의 Baseline은 64%"], size=24, color=INK2,
-      anchor=MSO_ANCHOR.MIDDLE, gap=6)
-    card(s, 1200, TOP + 274, 608, 330, name="제출 규칙")
-    T(s, 1232, TOP + 274, 544, 330,
-      [[("최종 모델 규칙 (결과 전에 고정)", {"bold": True, "size": 26})], RULE,
-       [("값이 나오면 이 장의 막대와 다음 두 장을 채운다", {"color": AMBER})]], size=24, anchor=MSO_ANCHOR.MIDDLE, gap=8)
+    done = FIN is not None          # W · P 의 500회 전체 값이 있다
+    interim = INT is not None       # 22:00 중간값만 있다
+    SC = INT["score"] if interim else None
+    N_INT = INT["n_common"] if interim else 0
+    RULE = ("12/15 22:00의 dell05 중간값 기준. W · P가 둘 다 끝낸 같은 에피소드에서 10만 step · W · P의 성공 수를 비교한다. "
+            "동점이면 경한 → W → P")
+    if done:
+        msg18 = (f"최종 모델 {FIN_NAME} {FIN['total']} / 500 — Baseline {B['mean']:.1f} ± {B['sd']:.1f}에서 "
+                 f"{FIN['total'] - B['mean']:+.0f}회")
+    elif interim:
+        msg18 = (f"22:00 중간값 · 같은 에피소드 {N_INT}회: 10만 step {SC['K']} · W {SC['W']} · P {SC['P']} — "
+                 f"최종 모델 = {FIN_NAME}")
+    else:
+        msg18 = f"10만 step {KH['runs'][0]} / 500 — W · P는 dell05에서 공식 평가 중"
+    s = new_slide("결과 2 — 학습 쪽 개입은 Baseline을 넘었다", msg18,
+                  "numbers.json · 김경한 보고서 12/14 · dell05 공식 평가 (eval_*_100k_b) · docs/log_1214.md (12/15 17:50 규칙)",
+                  "[~40초] Baseline은 3회 평균, 나머지는 1회. 10만 step은 다른 머신에서 쟀다(같은 Baseline이 머신에 따라 281~303). "
+                  "W · P는 dell05에서 공식 스크립트로 평가한다. 최종 모델은 결과를 보기 전에 정한 규칙으로 골랐다: 12/15 22:00의 dell05 중간값으로, "
+                  "W · P가 둘 다 끝낸 같은 에피소드에서 10만 step · W · P의 성공 수를 비교. 중간값이라 비교 집합이 어려운 task에 몰려 있고, "
+                  "10만 step은 다른 머신 값이라는 치우침이 있다. dell05 평가는 끝까지 돌려 500회 전체 값으로 바꾼다. "
+                  "FP32 321은 변경 로더 측정이라 공식 평가가 아니어서 이 비교에 넣지 않았다.")
+    T(s, L, TOP, 1000, 36, "10 task 합계 / 500 · Baseline은 3회 평균 ± 표준편차, 나머지는 평가 1회", size=24, color=MUTED)
+    kfin = (done or interim) and FINAL == "K"
+    k_total = K_RES["total"] if K_RES else KH["runs"][0]
+    rows = [{"label": "Baseline 2.5만 step", "value": B["mean"], "text": f"{B['mean']:.1f} ± {B['sd']:.1f}", "color": BAR},
+            {"label": RES.get("K_label", "10만 step (재평가)") if K_RES else "10만 step", "value": k_total,
+             "text": str(k_total) + ("  ← 최종" if (kfin and done) else ""), "color": BLUE if kfin else BAR2, "bold": kfin,
+             "vcolor": BLUE if kfin else INK}]
+    if interim:
+        hbars(s, L, TOP + 56, rows, label_w=340, max_w=440, vmax=500, bar_h=52, gap=20, value_w=260, size=26)
+        y2 = TOP + 216
+        rect(s, L, y2 - 14, 1050, 1, LINE)
+        T(s, L, y2, 1050, 36, f"같은 에피소드 {N_INT}회의 성공 수 · dell05 12/15 22:00 중간값", size=24, color=MUTED)
+        rows2 = []
+        for k, nm in (("K", "10만 step"), ("W", "W 파지 프레임 가중 10만"), ("P", "P 파지 자세 예측 10만")):
+            fin = FINAL == k
+            rows2.append({"label": nm, "value": SC[k], "text": f"{SC[k]} / {N_INT}" + ("  ← 최종" if fin else ""),
+                          "color": BLUE if fin else BAR2, "bold": fin, "vcolor": BLUE if fin else INK})
+        yend = hbars(s, L, y2 + 48, rows2, label_w=340, max_w=440, vmax=max(1, N_INT), bar_h=52, gap=20, value_w=300, size=26)
+    else:
+        for k, nm, r in (("W", "W 파지 프레임 가중 10만", W_RES), ("P", "P 파지 자세 예측 10만", P_RES)):
+            if r:
+                fin = done and FINAL == k
+                rows.append({"label": nm, "value": r["total"], "text": str(r["total"]) + ("  ← 최종" if fin else ""),
+                             "color": BLUE, "bold": fin, "vcolor": BLUE})
+            else:
+                rows.append({"label": nm, "pending": True, "text": "dell05 평가 중"})
+        yend = hbars(s, L, TOP + 64, rows, label_w=340, max_w=440, vmax=500, bar_h=68, gap=32, value_w=260, size=26)
+    T(s, L, yend + 32, 1050, 160,
+      [f"참고: 학습부 FP32 (준성) {JS['runs'][0]} / 500은 변경 로더 측정이라 공식 평가가 아니다. 위 값들과 나란히 비교하지 않는다",
+       "10만 step은 다른 머신에서 잰 값 (같은 Baseline이 머신에 따라 281~303). W · P는 dell05 (RTX 3090), 공식 스크립트"],
+      size=24, color=MUTED, gap=8, name="결과 주석")
+    if done:
+        where = RES.get("final_where", "평가 1회" if (FINAL == "K" and not K_RES) else "dell05 공식 평가 1회차")
+        callout(s, 1200, TOP, 608, 220, name="최종 모델", color=BLUE, tint=BLUE_T)
+        T(s, 1232, TOP + 14, 560, 96, f"{FIN['total']} / 500", size=72, color=BLUE, font=MONO, anchor=MSO_ANCHOR.MIDDLE)
+        T(s, 1232, TOP + 118, 560, 90, [[(f"최종 모델 = {FIN_NAME}", {"bold": True, "size": 26})], where], size=24, color=INK2, gap=4)
+        lines = RES.get("summary_lines") or []
+        if lines:
+            ch_ = min(426, 56 + 76 * len(lines))  # 줄 수에 맞춘 카드 높이 (한 줄이 두 줄로 넘어가도 들어가게)
+            card(s, 1200, TOP + 244, 608, ch_, name="결과 요약")
+            T(s, 1232, TOP + 244, 544, ch_, lines, size=24, anchor=MSO_ANCHOR.MIDDLE, gap=10)
+    elif interim:
+        callout(s, 1200, TOP, 608, 220, name="최종 모델 (중간값)", color=BLUE, tint=BLUE_T)
+        T(s, 1232, TOP + 14, 560, 96, f"{SC[FINAL]} / {N_INT}", size=72, color=BLUE, font=MONO, anchor=MSO_ANCHOR.MIDDLE)
+        T(s, 1232, TOP + 118, 560, 90, [[(f"최종 모델 = {FIN_NAME}", {"bold": True, "size": 26})],
+                                         f"같은 에피소드 {N_INT}회 · 22:00 중간값"], size=24, color=INK2, gap=4)
+        card(s, 1200, TOP + 244, 608, 426, name="제출 규칙")
+        T(s, 1232, TOP + 244, 544, 426,
+          [[("최종 모델 규칙 (결과 전에 고정)", {"bold": True, "size": 26})], RULE,
+           [("중간값의 한계", {"bold": True})],
+           "10만 step은 다른 머신 값이다. 비교 집합이 먼저 돌린 어려운 task에 몰려 있다",
+           [("dell05 평가는 끝까지 돌려 500회 전체 값으로 바꾼다", {"color": AMBER})]], size=24, anchor=MSO_ANCHOR.MIDDLE, gap=8)
+    else:
+        callout(s, 1200, TOP, 608, 250, name="중간값", color=AMBER, tint=AMBER_T)
+        T(s, 1232, TOP, 544, 250,
+          [[("중간값 (공식 수치 아님)", {"bold": True, "color": AMBER, "size": 26})],
+           [("W 83% · P 82%", {"font": MONO, "size": 44, "color": INK})],
+           "Spark에서 먼저 끝난 회차 (task당 8~27회). 같은 seed의 Baseline은 64%"], size=24, color=INK2,
+          anchor=MSO_ANCHOR.MIDDLE, gap=6)
+        card(s, 1200, TOP + 274, 608, 330, name="제출 규칙")
+        T(s, 1232, TOP + 274, 544, 330,
+          [[("최종 모델 규칙 (결과 전에 고정)", {"bold": True, "size": 26})], RULE,
+           [("값이 나오면 이 장의 막대와 다음 두 장을 채운다", {"color": AMBER})]], size=24, anchor=MSO_ANCHOR.MIDDLE, gap=8)
 
 # ================================================================ 14 task별 · 실패 단계 변화
 g0, p0 = st["grasp"], st["place_manipulate"]
 kpt = (K_RES or KH)["per_task"]
-if FIN_ST:
-    msg19 = (f"최종 모델의 파지 실패 {g0:.0f} → {stage_of(FIN_ST, 'grasp')}회 · "
-             f"배치·조작 {p0:.0f} → {stage_of(FIN_ST, 'place_manipulate')}회")
-elif interim:
-    msg19 = f"같은 에피소드 {N_INT}회 기준 task별 성공 수 (22:00 중간값) · 왼쪽 차트는 500회 값"
-else:
-    msg19 = ("10만 step: " + " · ".join(f"{t} {B['per_task_mean'][t]:.0f} → {kpt[t]}" for t in ("T3", "T7", "T10"))
-             + (" — 최종 모델은 단계별 값이 없다" if done else " — W · P 값은 평가가 끝나면 채운다"))
-s = new_slide("어디가 나아졌나 — task별 성공과 실패 단계", msg19,
-              "numbers.json · failure_analysis.json · 김경한 보고서 12/14" + (" · dell05 22:00 중간값" if interim else ""),
-              "[~40초] 왼쪽: task별 성공 수. Baseline에서 낮았던 T3 · T7 · T10이 어떻게 변했는지 본다. 오른쪽: "
-              + ("W · P가 둘 다 끝낸 같은 에피소드에서 세 모델의 task별 성공 수. 중간값이라 task마다 회차가 다르다. "
-                 if interim else
-                 "실패 단계가 어떻게 변했는지 — 실패 분석에서 대상으로 삼은 파지 단계가 줄었는지가 핵심이다. ")
-              + "경한 10만 step 모델은 단계별 값이 없어 합계와 task별 값만 있다. FP32는 변경 로더 측정이라 이 비교에 넣지 않았다.")
-series = [("Baseline 2.5만", [B["per_task_mean"][t] for t in TASKS], BAR),
-          ("10만 step", [kpt[t] for t in TASKS], BLUE if kfin else INK2)]
-if done and FINAL in ("W", "P"):
-    series.append((f"최종 {FINAL} 10만", [FIN["per_task"][t] for t in TASKS], BLUE))
-T(s, L, TOP, 1040, 36, "task별 성공 수 / 50 · Baseline은 3회 평균", size=24, color=MUTED)
-cd = CategoryChartData()
-cd.categories = TASKS
-for nm, v, _ in series:
-    cd.add_series(nm, v)
-gf = s.shapes.add_chart(XL_CHART_TYPE.COLUMN_CLUSTERED, E(L), E(TOP + 40), E(1040), E(620), cd)
-gf.name = "task별 비교 차트"
-ch = gf.chart
-style_chart(ch, legend=True)
-ch.value_axis.minimum_scale, ch.value_axis.maximum_scale, ch.value_axis.major_unit = 0, 50, 10
-ch.plots[0].gap_width = 60
-ch.plots[0].overlap = -5
-for sr, (_, _, col) in zip(ch.plots[0].series, series):
-    sr.format.fill.solid()
-    sr.format.fill.fore_color.rgb = col
-tx, tw = 1200, 608
-if interim:
-    T(s, tx, TOP, tw, 36, "같은 에피소드 기준 task별 성공 수 · 22:00 중간값", size=24, color=MUTED)
-    heads = ["task", "회차", "10만", "W", "P"]
-    cxs = [0, 150, 266, 382, 498]
-    fcol = {"K": 2, "W": 3, "P": 4}.get(FINAL)
+if done:
+    # 최종 판: task별 성공 수와, 최종 모델과 다른 두 모델의 차이 (실패 단계별 값은 W · P 에 없다)
+    PT = {"W": W_RES["per_task"], "P": P_RES["per_task"], "K": kpt}
+    TAG = {"W": "W", "P": "P", "K": "10만"}
+    ENV = {"W": "A", "P": "A", "K": "B"}
+    oth = [k for k in ("W", "P", "K") if k != FINAL]
+    hi = [t for t in TASKS if all(PT[FINAL][t] > PT[o][t] for o in oth)]
+    lo = [t for t in TASKS if all(PT[FINAL][t] < PT[o][t] for o in oth)]
+    josa = "은" if FINAL == "K" else "는"
+    lo_desc = "서랍·문을 여는 " if (FINAL == "W" and lo == ["T4", "T5", "T7", "T9"]) else ""
+    msg19 = RES.get("task_msg") or (f"{TAG[FINAL]}{josa} {' · '.join(hi)}에서 가장 높고, "
+                                    f"{lo_desc}{' · '.join(lo)}에서는 가장 낮다")
+    s = new_slide("어디가 나아졌나 — task별 성공 수", msg19,
+                  "docs/run_logs/select_final/select_v3.json · numbers.json · 김경한 보고서 12/14",
+                  "[~40초] 왼쪽: task별 성공 수. Baseline에서 낮았던 T3 · T7 · T10이 세 모델 모두에서 올랐다. 오른쪽: 최종 모델과 다른 두 모델의 "
+                  f"차이. {msg19}. 같은 환경(A)의 비교는 W와 P 사이이고, 10만 step과의 차이는 환경이 달라 참고 값이다. "
+                  "방법마다 강한 task가 다르다는 점이 향후 과제(MoE)로 이어진다. W · P의 실패 단계별 값은 아직 집계하지 않았다.")
+    series = [("Baseline 2.5만 (A)", [B["per_task_mean"][t] for t in TASKS], BAR)]
+    for k, nm in (("P", "P 10만 (A)"), ("W", "W 10만 (A)"), ("K", "10만 step (B)")):
+        series.append((nm, [PT[k][t] for t in TASKS], BLUE if k == FINAL else (INK2 if k == "K" else BAR2)))
+    T(s, L, TOP, 1040, 36, "task별 성공 수 / 50 · Baseline은 3회 평균 · (A) (B)는 평가 환경", size=24, color=MUTED)
+    cd = CategoryChartData()
+    cd.categories = TASKS
+    for nm, v, _ in series:
+        cd.add_series(nm, v)
+    gf = s.shapes.add_chart(XL_CHART_TYPE.COLUMN_CLUSTERED, E(L), E(TOP + 40), E(1040), E(620), cd)
+    gf.name = "task별 비교 차트"
+    ch = gf.chart
+    style_chart(ch, legend=True)
+    ch.value_axis.minimum_scale, ch.value_axis.maximum_scale, ch.value_axis.major_unit = 0, 50, 10
+    ch.plots[0].gap_width = 50
+    ch.plots[0].overlap = 0
+    for sr, (_, _, col) in zip(ch.plots[0].series, series):
+        sr.format.fill.solid()
+        sr.format.fill.fore_color.rgb = col
+    tx, tw = 1200, 608
+    T(s, tx, TOP, tw, 36, f"{TAG[FINAL]}와 다른 두 모델의 차이 · 성공 수 / 50", size=24, color=MUTED)
+    heads = ["task", TAG[FINAL]] + [f"{TAG[FINAL]} − {TAG[o]}" for o in oth]
+    cxs, cws = [0, 130, 262, 432], [120, 110, 150, 164]
     for j, hd in enumerate(heads):
-        T(s, tx + cxs[j] + (12 if j == 0 else 0), TOP + 50, 110, 44, hd, size=24, color=BLUE if j == fcol else MUTED,
-          bold=(j == fcol), align=PP_ALIGN.RIGHT if j else PP_ALIGN.LEFT, anchor=MSO_ANCHOR.MIDDLE)
+        T(s, tx + cxs[j] + (12 if j == 0 else 0), TOP + 50, cws[j], 44, hd, size=24, color=BLUE if j == 1 else MUTED,
+          bold=(j == 1), align=PP_ALIGN.RIGHT if j else PP_ALIGN.LEFT, anchor=MSO_ANCHOR.MIDDLE)
     rect(s, tx, TOP + 96, tw, 1, BAR)
-    tasks_i = sorted(INT["per_task"], key=lambda t: int(t[1:]))
-    rh = min(46, 440 // (len(tasks_i) + 1))
-    for i, t in enumerate(tasks_i + ["합계"]):
+    rh = 40
+    for i, t in enumerate(TASKS + ["합계"]):
         tot = t == "합계"
-        d = {"n": N_INT, **SC} if tot else INT["per_task"][t]
+        val = (lambda k: sum(PT[k].values())) if tot else (lambda k: PT[k][t])
         y = TOP + 98 + i * rh
         if tot:
             rect(s, tx, y, tw, rh, BAND)
-        T(s, tx + 12, y, 138, rh, t, size=24, bold=tot, anchor=MSO_ANCHOR.MIDDLE)
-        for j, k in enumerate(("n", "K", "W", "P"), start=1):
-            T(s, tx + cxs[j], y, 110, rh, str(d[k]), size=24, font=MONO, bold=(j == fcol),
-              color=BLUE if j == fcol else (MUTED if j == 1 else INK), align=PP_ALIGN.RIGHT, anchor=MSO_ANCHOR.MIDDLE)
+        T(s, tx + 12, y, 108, rh, t, size=24, bold=tot, anchor=MSO_ANCHOR.MIDDLE)
+        T(s, tx + cxs[1], y, cws[1], rh, str(val(FINAL)), size=24, font=MONO, bold=True, color=BLUE, align=PP_ALIGN.RIGHT,
+          anchor=MSO_ANCHOR.MIDDLE)
+        for j, o in enumerate(oth, start=2):
+            d = val(FINAL) - val(o)
+            T(s, tx + cxs[j], y, cws[j], rh, "0" if d == 0 else f"{d:+d}".replace("-", "−"), size=24, font=MONO, bold=(d > 0),
+              color=BLUE if d > 0 else (ACC if d < 0 else MUTED), align=PP_ALIGN.RIGHT, anchor=MSO_ANCHOR.MIDDLE)
         rect(s, tx, y + rh, tw, 1, LINE)
-    T(s, tx, TOP + 98 + (len(tasks_i) + 1) * rh + 16, tw, 110,
-      "W · P가 둘 다 끝낸 에피소드만 센 값이다. 500회 전체 값과 실패 단계는 평가가 끝나면 바꾼다", size=24, color=MUTED)
+    same = [o for o in oth if ENV[o] == ENV[FINAL]]
+    diff = [o for o in oth if ENV[o] != ENV[FINAL]]
+    note = []
+    if same:
+        note.append(f"{TAG[FINAL]} − {TAG[same[0]]}는 같은 환경 ({ENV[FINAL]})의 비교다")
+    if diff:
+        note.append(" · ".join(f"{TAG[FINAL]} − {TAG[o]}" for o in diff) + "은 환경이 달라 참고 값이다")
+    T(s, tx, TOP + 98 + 11 * rh + 14, tw, 110, ". ".join(note), size=24, color=MUTED)
 else:
-    T(s, tx, TOP, tw, 36, "실패 단계 변화 (회) · Baseline은 3회 평균", size=24, color=MUTED)
-    heads = ["", "Baseline", {"W": "최종 W", "P": "최종 P", "K": "최종 10만"}.get(FINAL, "최종") if done else "최종"]
-    cxs = [0, 240, 430]
-    for j, hd in enumerate(heads):
-        T(s, tx + cxs[j], TOP + 50, 166 if j else 200, 44, hd, size=24, color=BLUE if j == 2 else MUTED, bold=(j == 2),
-          align=PP_ALIGN.RIGHT if j else PP_ALIGN.LEFT, anchor=MSO_ANCHOR.MIDDLE)
-    rect(s, tx, TOP + 96, tw, 1, BAR)
-    for i, (k, nm) in enumerate(STAGES):
-        y = TOP + 98 + i * 62
-        hot = k == "grasp"
-        if hot:
-            rect(s, tx, y, tw, 61, ACC_T)
-        T(s, tx + 12, y, 188, 61, nm, size=24, bold=hot, color=ACC if hot else INK, anchor=MSO_ANCHOR.MIDDLE)
-        vals = [f"{st[k]:.0f}", str(stage_of(FIN_ST, k)) if FIN_ST else "—"]
-        for j, v in enumerate(vals):
-            T(s, tx + cxs[j + 1], y, 154, 61, v, size=26, font=MONO, bold=hot or (j == 1 and bool(FIN_ST)),
-              color=(BLUE if done else AMBER) if j == 1 else (ACC if hot else INK), align=PP_ALIGN.RIGHT,
-              anchor=MSO_ANCHOR.MIDDLE)
-        rect(s, tx, y + 61, tw, 1, LINE)
-    yy = TOP + 98 + 5 * 62 + 24
+    g0, p0 = st["grasp"], st["place_manipulate"]
+    kpt = (K_RES or KH)["per_task"]
     if FIN_ST:
-        callout(s, tx, yy, tw, 210, name="단계 변화 요약", color=BLUE, tint=BLUE_T)
-        T(s, tx + 32, yy, tw - 64, 210,
-          [[(f"파지 실패 {g0:.0f} → {stage_of(FIN_ST, 'grasp')}회", {"bold": True, "color": BLUE, "size": 30})],
-           f"배치·조작 {p0:.0f} → {stage_of(FIN_ST, 'place_manipulate')}회. "
-           "실패 분석의 대상인 '파지 순간' 실패가 얼마나 줄었는지가 핵심"], size=24, color=INK2, anchor=MSO_ANCHOR.MIDDLE, gap=8)
-    elif done:
-        callout(s, tx, yy, tw, 210, name="단계 변화 요약", color=BLUE, tint=BLUE_T)
-        T(s, tx + 32, yy, tw - 64, 210,
-          [[("파지 실패 111 → 58건 (10만 step)", {"bold": True, "color": BLUE, "size": 30})],
-           "경한 보고서 12/14: 같은 머신의 Baseline 2.5만 step과 비교한 값. 10만 step 모델의 나머지 단계 값은 없다"],
-          size=24, color=INK2, anchor=MSO_ANCHOR.MIDDLE, gap=8)
+        msg19 = (f"최종 모델의 파지 실패 {g0:.0f} → {stage_of(FIN_ST, 'grasp')}회 · "
+                 f"배치·조작 {p0:.0f} → {stage_of(FIN_ST, 'place_manipulate')}회")
+    elif interim:
+        msg19 = f"같은 에피소드 {N_INT}회 기준 task별 성공 수 (22:00 중간값) · 왼쪽 차트는 500회 값"
     else:
-        callout(s, tx, yy, tw, 210, name="단계 변화 대기", color=AMBER, tint=AMBER_T)
-        T(s, tx + 32, yy, tw - 64, 210,
-          [[("최종 모델 열은 평가 중", {"bold": True, "color": AMBER, "size": 26})],
-           "dell05 공식 평가가 끝나면 최종 모델의 task별 막대와 실패 단계를 채운다. 10만 step 모델은 합계와 task별 값만 있다"],
-          size=24, color=INK2, anchor=MSO_ANCHOR.MIDDLE, gap=8)
+        msg19 = ("10만 step: " + " · ".join(f"{t} {B['per_task_mean'][t]:.0f} → {kpt[t]}" for t in ("T3", "T7", "T10"))
+                 + (" — 최종 모델은 단계별 값이 없다" if done else " — W · P 값은 평가가 끝나면 채운다"))
+    s = new_slide("어디가 나아졌나 — task별 성공과 실패 단계", msg19,
+                  "numbers.json · failure_analysis.json · 김경한 보고서 12/14" + (" · dell05 22:00 중간값" if interim else ""),
+                  "[~40초] 왼쪽: task별 성공 수. Baseline에서 낮았던 T3 · T7 · T10이 어떻게 변했는지 본다. 오른쪽: "
+                  + ("W · P가 둘 다 끝낸 같은 에피소드에서 세 모델의 task별 성공 수. 중간값이라 task마다 회차가 다르다. "
+                     if interim else
+                     "실패 단계가 어떻게 변했는지 — 실패 분석에서 대상으로 삼은 파지 단계가 줄었는지가 핵심이다. ")
+                  + "경한 10만 step 모델은 단계별 값이 없어 합계와 task별 값만 있다. FP32는 변경 로더 측정이라 이 비교에 넣지 않았다.")
+    series = [("Baseline 2.5만", [B["per_task_mean"][t] for t in TASKS], BAR),
+              ("10만 step", [kpt[t] for t in TASKS], BLUE if kfin else INK2)]
+    if done and FINAL in ("W", "P"):
+        series.append((f"최종 {FINAL} 10만", [FIN["per_task"][t] for t in TASKS], BLUE))
+    T(s, L, TOP, 1040, 36, "task별 성공 수 / 50 · Baseline은 3회 평균", size=24, color=MUTED)
+    cd = CategoryChartData()
+    cd.categories = TASKS
+    for nm, v, _ in series:
+        cd.add_series(nm, v)
+    gf = s.shapes.add_chart(XL_CHART_TYPE.COLUMN_CLUSTERED, E(L), E(TOP + 40), E(1040), E(620), cd)
+    gf.name = "task별 비교 차트"
+    ch = gf.chart
+    style_chart(ch, legend=True)
+    ch.value_axis.minimum_scale, ch.value_axis.maximum_scale, ch.value_axis.major_unit = 0, 50, 10
+    ch.plots[0].gap_width = 60
+    ch.plots[0].overlap = -5
+    for sr, (_, _, col) in zip(ch.plots[0].series, series):
+        sr.format.fill.solid()
+        sr.format.fill.fore_color.rgb = col
+    tx, tw = 1200, 608
+    if interim:
+        T(s, tx, TOP, tw, 36, "같은 에피소드 기준 task별 성공 수 · 22:00 중간값", size=24, color=MUTED)
+        heads = ["task", "회차", "10만", "W", "P"]
+        cxs = [0, 150, 266, 382, 498]
+        fcol = {"K": 2, "W": 3, "P": 4}.get(FINAL)
+        for j, hd in enumerate(heads):
+            T(s, tx + cxs[j] + (12 if j == 0 else 0), TOP + 50, 110, 44, hd, size=24, color=BLUE if j == fcol else MUTED,
+              bold=(j == fcol), align=PP_ALIGN.RIGHT if j else PP_ALIGN.LEFT, anchor=MSO_ANCHOR.MIDDLE)
+        rect(s, tx, TOP + 96, tw, 1, BAR)
+        tasks_i = sorted(INT["per_task"], key=lambda t: int(t[1:]))
+        rh = min(46, 440 // (len(tasks_i) + 1))
+        for i, t in enumerate(tasks_i + ["합계"]):
+            tot = t == "합계"
+            d = {"n": N_INT, **SC} if tot else INT["per_task"][t]
+            y = TOP + 98 + i * rh
+            if tot:
+                rect(s, tx, y, tw, rh, BAND)
+            T(s, tx + 12, y, 138, rh, t, size=24, bold=tot, anchor=MSO_ANCHOR.MIDDLE)
+            for j, k in enumerate(("n", "K", "W", "P"), start=1):
+                T(s, tx + cxs[j], y, 110, rh, str(d[k]), size=24, font=MONO, bold=(j == fcol),
+                  color=BLUE if j == fcol else (MUTED if j == 1 else INK), align=PP_ALIGN.RIGHT, anchor=MSO_ANCHOR.MIDDLE)
+            rect(s, tx, y + rh, tw, 1, LINE)
+        T(s, tx, TOP + 98 + (len(tasks_i) + 1) * rh + 16, tw, 110,
+          "W · P가 둘 다 끝낸 에피소드만 센 값이다. 500회 전체 값과 실패 단계는 평가가 끝나면 바꾼다", size=24, color=MUTED)
+    else:
+        T(s, tx, TOP, tw, 36, "실패 단계 변화 (회) · Baseline은 3회 평균", size=24, color=MUTED)
+        heads = ["", "Baseline", {"W": "최종 W", "P": "최종 P", "K": "최종 10만"}.get(FINAL, "최종") if done else "최종"]
+        cxs = [0, 240, 430]
+        for j, hd in enumerate(heads):
+            T(s, tx + cxs[j], TOP + 50, 166 if j else 200, 44, hd, size=24, color=BLUE if j == 2 else MUTED, bold=(j == 2),
+              align=PP_ALIGN.RIGHT if j else PP_ALIGN.LEFT, anchor=MSO_ANCHOR.MIDDLE)
+        rect(s, tx, TOP + 96, tw, 1, BAR)
+        for i, (k, nm) in enumerate(STAGES):
+            y = TOP + 98 + i * 62
+            hot = k == "grasp"
+            if hot:
+                rect(s, tx, y, tw, 61, ACC_T)
+            T(s, tx + 12, y, 188, 61, nm, size=24, bold=hot, color=ACC if hot else INK, anchor=MSO_ANCHOR.MIDDLE)
+            vals = [f"{st[k]:.0f}", str(stage_of(FIN_ST, k)) if FIN_ST else "—"]
+            for j, v in enumerate(vals):
+                T(s, tx + cxs[j + 1], y, 154, 61, v, size=26, font=MONO, bold=hot or (j == 1 and bool(FIN_ST)),
+                  color=(BLUE if done else AMBER) if j == 1 else (ACC if hot else INK), align=PP_ALIGN.RIGHT,
+                  anchor=MSO_ANCHOR.MIDDLE)
+            rect(s, tx, y + 61, tw, 1, LINE)
+        yy = TOP + 98 + 5 * 62 + 24
+        if FIN_ST:
+            callout(s, tx, yy, tw, 210, name="단계 변화 요약", color=BLUE, tint=BLUE_T)
+            T(s, tx + 32, yy, tw - 64, 210,
+              [[(f"파지 실패 {g0:.0f} → {stage_of(FIN_ST, 'grasp')}회", {"bold": True, "color": BLUE, "size": 30})],
+               f"배치·조작 {p0:.0f} → {stage_of(FIN_ST, 'place_manipulate')}회. "
+               "실패 분석의 대상인 '파지 순간' 실패가 얼마나 줄었는지가 핵심"], size=24, color=INK2, anchor=MSO_ANCHOR.MIDDLE, gap=8)
+        elif done:
+            callout(s, tx, yy, tw, 210, name="단계 변화 요약", color=BLUE, tint=BLUE_T)
+            T(s, tx + 32, yy, tw - 64, 210,
+              [[("파지 실패 111 → 58건 (10만 step)", {"bold": True, "color": BLUE, "size": 30})],
+               "경한 보고서 12/14: 같은 머신의 Baseline 2.5만 step과 비교한 값. 10만 step 모델의 나머지 단계 값은 없다"],
+              size=24, color=INK2, anchor=MSO_ANCHOR.MIDDLE, gap=8)
+        else:
+            callout(s, tx, yy, tw, 210, name="단계 변화 대기", color=AMBER, tint=AMBER_T)
+            T(s, tx + 32, yy, tw - 64, 210,
+              [[("최종 모델 열은 평가 중", {"bold": True, "color": AMBER, "size": 26})],
+               "dell05 공식 평가가 끝나면 최종 모델의 task별 막대와 실패 단계를 채운다. 10만 step 모델은 합계와 task별 값만 있다"],
+              size=24, color=INK2, anchor=MSO_ANCHOR.MIDDLE, gap=8)
 
 # ================================================================ 15 같은 seed 실패 → 성공 영상
 succ = RES.get("success_video")
+if succ and not Path(succ).is_absolute():
+    succ = str(TP / succ)  # 팀 프로젝트 폴더 기준 상대 경로
 succ_ok = bool(succ) and Path(succ).exists()
 base_v = Path(RES.get("base_video") or ASSETS / "T3_failure_seed100000.mp4")
 s = new_slide("같은 장면 — Baseline은 놓치고, 최종 모델은 잡는다",
               RES.get("pair_msg", "T3 케첩 → 바구니 · 공개 seed 100000 · 같은 물체 배치에서 시작"),
-              "Baseline 평가 영상 (eval_smolvla_t1_t10) · 최종 모델 공식 평가 영상",
+              "Baseline 평가 영상 (eval_smolvla_t1_t10) · " + RES.get("success_video_source", "최종 모델 공식 평가 영상"),
               "[~35초] 같은 seed, 같은 물체 배치. 왼쪽 Baseline은 물체 옆에서 닫고 빈손으로 진행한다. 오른쪽 최종 모델은 같은 장면에서 "
               "물체를 잡아 옮긴다. 두 영상 모두 공식 평가 때 자동 저장된 원본이다.")
 VW = 800
@@ -1206,11 +1337,15 @@ conc = RES.get("conclusion")
 s = new_slide("결론과 한계",
               "실패의 중심은 파지 순간 — 데모가 아니라 학습 방식을 바꿔야 줄었다",
               "docs/log_1214.md · docs/prereg.md · numbers.json · 그림 출처: AtomicVLA (arXiv:2603.07648, CC BY 4.0)",
-              "[~45초] 결론: 실패의 중심은 파지 순간(영상보다 관절 상태를 따름), 데모 쪽 네 시도는 기각, 학습 쪽 개입은 Baseline을 넘음, 최종 모델은 미리 정한 규칙으로. "
-              "한계: 평가 1회 · 학습 seed 하나, FP32는 변경 로더로 잰 값이라 공식 평가가 아니고 10만 step은 다른 머신 값, 10만 step에서 학습량 효과와 방법 효과가 섞임, 배치·조작은 범위 밖. "
-              "향후 과제: W · P의 효과가 task마다 갈리는 경향이 보여(아직 중간값, 평가가 끝나면 같은 seed로 확인), 스킬별 전문가를 라우터가 고르는 "
+              "[~45초] 결론: 실패의 중심은 파지 순간(영상보다 관절 상태를 따름), 데모 쪽 네 시도는 기각, 학습 쪽 개입은 Baseline을 넘음. 최종 모델은 W다 — 실패 분석에서 나온 방법이고, "
+              "같은 500회에서 10만 step 402가 더 높았다는 것을 본 뒤에 내린 결정이라는 점을 밝힌다. "
+              "한계: W · P · 10만 step은 평가 1회라 표준편차가 없다(Baseline 3회의 SD 5.0이 참고 폭). 평가 환경마다 Baseline이 다르다 — 환경 A는 281.3(3회), "
+              "경한이 데모를 따로 모아 학습하고 잰 환경 B는 303(1회), 준성 환경은 기록이 없다. 같은 가중치를 여러 환경에서 잰 것이 아니라서 이 차이에는 "
+              "데모 · 학습 · 평가 기기 차이가 섞여 있고, 그래서 402와 387도 그대로 견줄 수 없다. 같은 환경 안의 비교(303 → 402, 281.3 → 387 · 379)만 유효하다. "
+              "FP32는 변경 로더로 잰 값이라 공식 평가가 아니다. "
+              "향후 과제: 방법마다 강한 task가 달랐다(W는 T2 · T3 · T10, P와 10만 step은 서랍·문을 여는 task). 그래서 스킬별 전문가를 라우터가 고르는 "
               "MoE 행동 헤드를 한 가중치 안에 두는 것. 오른쪽 그림은 AtomicVLA의 구조로, 스킬 라우터가 스킬 전문가 하나를 고르고 공유 전문가와 합친다. "
-              "이번에는 구조가 바뀌면 공식 평가 스크립트로 불러올 수 없고 시간이 부족해, 가장 가까운 W+P 동시 학습을 RTX 6000에서 돌리고 있다.")
+              "이번에는 구조가 바뀌면 공식 평가 스크립트로 불러올 수 없고 시간이 부족해, 가장 가까운 W+P 동시 학습을 RTX 6000에서 시작했다(평가 전).")
 # 가로 행 세 줄: 결론 · 한계 · 향후 과제 (형근 12/15). 각 행 = 왼쪽 이름 칸 + 내용.
 LBL = 150
 CX = L + 24 + LBL
@@ -1223,7 +1358,12 @@ concl = [("실패의 중심은 파지 순간", [f"파지가 실패의 {100 * st[
            else [f"10만 {SC['K']} · W {SC['W']} · P {SC['P']}", f"같은 에피소드 {N_INT}회 중간값"] if interim
            else [f"10만 step {KH['runs'][0]} / 500", "W · P는 평가 중"])),
          ("최종 모델은 사전 규칙으로",
-          (["22:00 중간값 규칙으로", f"= {FIN_NAME}"] if (done or interim) else ["같은 에피소드에서", "성공이 가장 많은 쪽"]))]
+          (["22:00 중간값 규칙으로", f"= {FIN_NAME}"] if interim else ["같은 에피소드에서", "성공이 가장 많은 쪽"]))]
+if done:  # 최종 판 (12/15 20:20)
+    concl[2] = ("학습 개입은 Baseline 초과",
+                [f"A: {B['mean']:.1f} → W {W_RES['total']} · P {P_RES['total']}", f"B: {K_BASE} → 10만 step {k_total}"])
+    concl[3] = ((f"최종 모델 = {FIN_TAG}", ["실패 분석에서 나온 방법", f"결과를 본 뒤 결정 (10만 {k_total})"]) if FINAL == "W"
+                else (f"최종 모델 = {FIN_TAG}", [f"{FIN['total']} / 500", "같은 공개 seed 500회"]))
 if conc:  # results_final.json 이 결론 문장을 주면 본문만 바꾼다 (문자열 또는 줄 목록)
     for i, c in enumerate(conc[:len(concl)]):
         concl[i] = (concl[i][0], c if isinstance(c, list) else [c])
@@ -1231,6 +1371,11 @@ lims = [("평가 1회 · 학습 seed 하나", ["재평가하면 task마다", "�
         ("FP32는 공식 평가 아님", ["변경 로더로 잰 값", "10만 step은 다른 머신 값"]),
         ("학습량과 방법이 섞임", ["W · P도 10만 step", "같은 머신 비교가 남음"]),
         ("범위 밖", ["배치·조작 실패는", "다루지 않음"])]
+if done:  # 최종 판: 평가 환경별 Baseline 차이를 한계에 넣는다 (형근 12/15 20:20)
+    lims = [("평가 1회 · 표준편차 없음", ["W · P · 10만 step 모두 1회", f"Baseline SD {B['sd']:.1f}이 참고 폭"]),
+            ("환경마다 Baseline이 다름", [f"A {B['mean']:.1f} (3회) · B {K_BASE} (1회)", "데모 · 학습 · 기기 차이가 섞임"]),
+            (f"{k_total}와 {W_RES['total']}은 직접 비교 불가", ["같은 가중치를 두 환경에서", "잰 것이 아님"]),
+            ("FP32는 공식 평가 아님", ["변경 로더로 잰 값", "그 환경의 Baseline 기록 없음"])]
 
 
 def band_row(y, h, label, fill, items=None, line=None):
@@ -1250,9 +1395,10 @@ band_row(TOP + RH + 14, RH, "한계", BAND, lims)
 # 향후 과제: 숫자 없이 쓴다 (task별 차이는 평가가 끝난 뒤 같은 seed 비교로 확인할 경향).
 # results_final.json 의 "future_work" (문장 목록) 로 본문 줄을 바꿀 수 있다.
 fw = RES.get("future_work") or [
-    "W · P의 효과가 task마다 갈리는 경향 (평가 완료 뒤 같은 seed 비교로 확인)",
+    ("방법마다 강한 task가 다르다: W는 T2 · T3 · T10, P · 10만 step은 서랍·문을 여는 T4 · T5 · T7 · T9" if (done and FINAL == "W")
+     else "W · P의 효과가 task마다 갈리는 경향 (평가 완료 뒤 같은 seed 비교로 확인)"),
     "→ 실패 유형별 전문가를 한 가중치 안에서 라우터가 고른다",
-    "이번에 안 한 이유: 구조가 바뀌면 공식 eval_smolvla.sh로 불러올 수 없고 학습 시간도 부족. 대신 W + P 동시 학습 진행 중 (RTX 6000)"]
+    "이번에 안 한 이유: 구조가 바뀌면 공식 eval_smolvla.sh로 불러올 수 없고 학습 시간도 부족. 대신 W + P 동시 학습을 시작했다 (RTX 6000, 평가 전)"]
 FY = TOP + 2 * (RH + 14)
 FH = 670 - 2 * (RH + 14)
 band_row(FY, FH, "향후 과제", CARD, line=LINE)

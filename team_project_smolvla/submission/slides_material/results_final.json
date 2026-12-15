@@ -1,0 +1,38 @@
+{
+ "_source": "docs/run_logs/select_final/select_v3.json (12/15 20:02, 같은 공개 seed 500회) · 최종 모델 = W 는 형근 결정 (docs/log_1214.md 12/15 20:20). v3 규칙의 판정값은 K 였다",
+ "final": "W",
+ "W": {
+  "total": 387,
+  "per_task": {
+   "T1": 48,
+   "T2": 42,
+   "T3": 27,
+   "T4": 40,
+   "T5": 46,
+   "T6": 50,
+   "T7": 23,
+   "T8": 47,
+   "T9": 31,
+   "T10": 33
+  }
+ },
+ "P": {
+  "total": 379,
+  "per_task": {
+   "T1": 48,
+   "T2": 30,
+   "T3": 16,
+   "T4": 43,
+   "T5": 49,
+   "T6": 50,
+   "T7": 27,
+   "T8": 50,
+   "T9": 37,
+   "T10": 29
+  }
+ },
+ "success_video": "reports/assets/T3_success_seed100000_W100k.mp4",
+ "success_video_caption": "같은 장면에서 케첩을 잡아 들어 올려 바구니에 넣는다 (21.2초)",
+ "success_video_poster_sec": 8.0,
+ "success_video_source": "W 평가 영상 (dell05 eval_W_graspweight3_100k_b, T3)"
+}
