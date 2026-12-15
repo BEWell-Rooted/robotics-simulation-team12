@@ -1,0 +1,238 @@
+{
+ "eval": {
+  "seeds": "100000-100049",
+  "episodes_per_task": 50,
+  "command": "./vla_lab/eval_smolvla.sh (original, default inference settings)"
+ },
+ "demos": {
+  "total": 500,
+  "per_task": 50
+ },
+ "conditions": {
+  "baseline": {
+   "steps": 25000,
+   "runs": [
+    276,
+    286,
+    282
+   ],
+   "mean": 281.3,
+   "sd": 5.0,
+   "per_task_mean": {
+    "T1": 42.0,
+    "T2": 27.3,
+    "T3": 10.7,
+    "T4": 18.7,
+    "T5": 43.7,
+    "T6": 49.3,
+    "T7": 14.0,
+    "T8": 38.7,
+    "T9": 26.7,
+    "T10": 10.3
+   }
+  },
+  "A_t4pull018": {
+   "steps": 25000,
+   "runs": [
+    304,
+    298,
+    305
+   ],
+   "mean": 302.3,
+   "sd": 3.8,
+   "verdict": "supported",
+   "per_task_mean": {
+    "T1": 45.0,
+    "T2": 23.3,
+    "T3": 11.3,
+    "T4": 48.3,
+    "T5": 38.7,
+    "T6": 49.3,
+    "T7": 12.0,
+    "T8": 38.0,
+    "T9": 29.3,
+    "T10": 7.0
+   }
+  },
+  "R_resid": {
+   "verdict": "rejected at implementation stage",
+   "check_T3": {
+    "base": 8,
+    "scripted_xy": 29,
+    "rl_v2": 2,
+    "rl_v3": 8
+   },
+   "check_T10": {
+    "base": 10,
+    "scripted_xy": 45,
+    "rl_v2": 18
+   }
+  },
+  "R_scripted": {
+   "steps": 25000,
+   "runs": [
+    274,
+    271,
+    268
+   ],
+   "mean": 271.0,
+   "sd": 3.0,
+   "verdict": "rejected",
+   "per_task_mean": {
+    "T1": 42.0,
+    "T2": 13.3,
+    "T3": 12.0,
+    "T4": 30.0,
+    "T5": 39.7,
+    "T6": 49.7,
+    "T7": 17.3,
+    "T8": 40.7,
+    "T9": 21.7,
+    "T10": 4.7
+   }
+  },
+  "G_regrasp_check": {
+   "steps": 25000,
+   "runs": [
+    185,
+    197,
+    197
+   ],
+   "mean": 193.0,
+   "sd": 6.9,
+   "verdict": "rejected",
+   "grasp7": 85.0,
+   "per_task_mean": {
+    "T1": 10.7,
+    "T2": 15.3,
+    "T3": 5.3,
+    "T4": 18.0,
+    "T5": 41.0,
+    "T6": 49.0,
+    "T7": 9.3,
+    "T8": 26.0,
+    "T9": 9.7,
+    "T10": 8.7
+   }
+  },
+  "N_check": {
+   "steps": 25000,
+   "runs": [
+    281,
+    272,
+    288
+   ],
+   "mean": 280.3,
+   "sd": 8.0,
+   "verdict": "rejected (no change)",
+   "grasp7": 158.3,
+   "per_task_mean": {
+    "T1": 39.0,
+    "T2": 28.0,
+    "T3": 9.0,
+    "T4": 29.7,
+    "T5": 43.3,
+    "T6": 49.0,
+    "T7": 10.0,
+    "T8": 37.0,
+    "T9": 25.7,
+    "T10": 9.7
+   }
+  },
+  "C_nas10": {
+   "steps": 25000,
+   "runs": [
+    223
+   ],
+   "verdict": "observation only"
+  },
+  "W_graspweight3_100k": {
+   "steps": 100000,
+   "runs": "TODO"
+  },
+  "P_foresight01_100k": {
+   "steps": 100000,
+   "runs": "TODO"
+  },
+  "Junsung_FP32_25k": {
+   "who": "준성",
+   "machine": "준성 PC",
+   "steps": 25000,
+   "runs": [
+    321
+   ],
+   "per_task": {
+    "T1": 45,
+    "T2": 33,
+    "T3": 6,
+    "T4": 39,
+    "T5": 48,
+    "T6": 50,
+    "T7": 8,
+    "T8": 39,
+    "T9": 31,
+    "T10": 22
+   },
+   "failure_stages": {
+    "approach": 3,
+    "grasp": 90,
+    "transport": 35,
+    "place_manipulate": 46,
+    "timeout": 5
+   },
+   "vram_peak_mib": 5454,
+   "note": "12/15 형근 전달 (터미널 캡처, 10 task x 50, 평가 로더 수정 여부 확인 필요)"
+  },
+  "Kyunghan_100k": {
+   "who": "경한",
+   "machine": "경한 PC",
+   "steps": 100000,
+   "runs": [
+    402
+   ],
+   "note": "보고서 12/14, task별은 T2 30, T7 32 만 확인"
+  }
+ },
+ "failure_stages_mean_of_3": {
+  "baseline": {
+   "approach": 3.7,
+   "grasp": 103.0,
+   "transport": 29.0,
+   "place_manipulate": 76.3,
+   "timeout": 6.7
+  },
+  "A": {
+   "approach": 2.3,
+   "grasp": 109.3,
+   "transport": 33.7,
+   "place_manipulate": 47.3,
+   "timeout": 5.0
+  },
+  "R_scripted": {
+   "approach": 1.0,
+   "grasp": 143.0,
+   "transport": 33.0,
+   "place_manipulate": 49.3,
+   "timeout": 2.7
+  }
+ },
+ "vram_mib_peak_per_process": {
+  "train_25k": [
+   6489,
+   6693
+  ],
+  "eval": [
+   5304,
+   5960
+  ],
+  "train_100k_torch_reserved_gb": [
+   6.1,
+   6.11
+  ]
+ },
+ "train_time": {
+  "25k_spark": "4h53m",
+  "100k_rtx6000_two_concurrent": "~16h"
+ },
+ "roles": "형근 작성"
+}
