@@ -1139,7 +1139,7 @@ if done and W_RES.get("stages") and P_RES.get("stages"):
         top_g = sorted(TASKS, key=lambda t: -wpt[t]["grasp"])[:2]
         top_t = max(TASKS, key=lambda t: wpt[t]["transport"])
         rest = (f" W에 남은 파지 실패는 {top_g[0]} {wpt[top_g[0]]['grasp']} · {top_g[1]} {wpt[top_g[1]]['grasp']}에 몰려 있고, "
-                f"운반 실패는 {top_t}이 {wpt[top_t]['transport']}으로 가장 많다.")
+                f"운반 실패는 {top_t}이 {wpt[top_t]['transport']}회로 가장 많다.")
     s = new_slide("어느 단계가 줄었나 — 실패 단계 분포의 변화", msg_st,
                   "docs/run_logs/select_final/stages_final.json · numbers.json",
                   "[~30초] 실패 분석 1과 같은 자동 판정 규칙(failure_analysis.py)으로, 최종 판정과 같은 500회의 실패를 단계별로 나눴다. "
