@@ -1,22 +1,25 @@
 # 12조 — 팀 프로젝트 (RB-Y1 SmolVLA): 평가 명령
 #
-# 최종 모델 : 10만 step (경한) — lerobot/smolvla_base 에서 시작, 기본 설정에서 학습 step 만 2.5만 → 10만, 학습 seed 1000, 마지막 체크포인트(100000)
+# 최종 모델 : W 파지 프레임 가중 학습 — lerobot/smolvla_base 에서 시작, 100,000 step, 학습 seed 1000, 마지막 체크포인트(100000)
+#             그리퍼가 닫히기 전 50 step ~ 닫힌 뒤 10 step 프레임(전체의 21.8%)의 손실 ×3. 모델 구조·저장 파일은 원본 SmolVLA와 같다.
 # 제출 레포 : https://github.com/BEWell-Rooted/team12-rby1-smolvla (EVAL.md 와 같은 내용)
-# model.safetensors md5 : 1ccffe520621153cf6fdba3a83e5195b (906,712,520 bytes)
+# model.safetensors md5 : 80001f7fc23b54dbf210efe50bd3696a (906,712,520 bytes)
 # 평가 코드 : 수업 레포 lightwheel_rby1_transfer 의 원본 eval_smolvla.sh 그대로. 추가 패키지와 코드 변경이 필요 없다.
 # 추론 설정 : 기본값 (바꾼 인자 없음)
 
 # 1) 최종 모델 내려받기 (pretrained_model 폴더 하나, Git LFS, 약 865MB)
 git lfs install
 git clone https://github.com/BEWell-Rooted/team12-rby1-smolvla.git
-md5sum team12-rby1-smolvla/models/kyunghan_100k/pretrained_model/model.safetensors   # 1ccffe520621153cf6fdba3a83e5195b
+md5sum team12-rby1-smolvla/models/W_graspweight3_100k/pretrained_model/model.safetensors   # 80001f7fc23b54dbf210efe50bd3696a
 
 # 2) 평가 (공개 seed 100000~100049, task당 50회)
 cd ~/lightwheel_rby1_transfer
 ./vla_lab/eval_smolvla.sh \
-    --policy-path <clone 위치>/team12-rby1-smolvla/models/kyunghan_100k/pretrained_model \
+    --policy-path <clone 위치>/team12-rby1-smolvla/models/W_graspweight3_100k/pretrained_model \
     --output ~/vla_lab_runs/eval_team12
 
-# 우리 결과 (위와 같은 명령, 경한 PC RTX 5000 Ada Laptop 16GB, 1회): 402 / 500 (80.4%)
-#   T1 48, T2 30, T3 23, T4 48, T5 49, T6 50, T7 32, T8 47, T9 43, T10 32
-# 평가 VRAM (프로세스별 nvidia-smi): 약 4.6~4.9 GB. 학습 최대 6,684 MiB.
+# 우리 결과: 387 / 500 (77.4%)   (Baseline 2.5만 step 281.3 ± 5.0, 3회)
+#   T1 48, T2 42, T3 27, T4 40, T5 46, T6 50, T7 23, T8 47, T9 31, T10 33
+#   T1~T8·T10 은 위 명령을 --tasks 로 나눠 dell05(RTX 3090)·DGX Spark 에서 1회 쟀다.
+#   T9 는 순차 평가에 더해 남은 공개 seed 를 --seeds-dir 로 나눠 돌린 값을 합쳤다 (레포 results/W_graspweight3_100k/eval_command.txt).
+# 평가 VRAM: 프로세스당 약 4.9 GB (nvidia-smi). 학습 최대 reserved 6.10 GB.
