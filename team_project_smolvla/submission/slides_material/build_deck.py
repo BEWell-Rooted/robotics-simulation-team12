@@ -2,53 +2,84 @@
 
     python build_deck.py [출력.pptx]
 
-숫자는 numbers.json 에서, W·P dell05 공식 1회차 결과는 results_final.json (있으면) 에서 읽는다.
-results_final.json 이 없으면 W·P 자리는 "평가 중" 으로 남는다. 결과가 나오면 파일만 채우고 다시 돌린다.
+디자인은 과제 2 발표 덱(Toy2Box, Slides 아티팩트)과 같은 템플릿이다:
+크림 배경 · 적갈색 강조 · 세리프 제목 위 5px 막대 · 아래 출처 줄과 "NN / TT" 쪽 번호.
+좌표는 템플릿과 같은 1920x1080 px 로 쓰고, 글자 크기도 px (pt = px / 2) 로 쓴다.
+
+숫자는 numbers.json 에서 읽는다. W·P 의 dell05 공식 1회차 결과는 results_final.json 이 있으면 읽는다:
+    {"W": {"total": int, "per_task": {"T1": int, ...}, "stages": {"approach","grasp","transport","place_manipulate","timeout"}},
+     "P": {...같은 모양...}, "final": "W" 또는 "P",
+     "summary_lines": [문장, ...], "success_video": "최종 모델 T3 seed 100000 성공 mp4 경로", "conclusion": [문장, ...]}
+파일이 없으면 W·P 자리는 "평가 중" 으로 남는다. 결과가 나오면 파일만 채우고 다시 돌린다.
+영상 사본과 그림은 make_clips.py 가 만든다 (먼저 돌려 둔다).
 """
 import json
+import os
 import subprocess
 import sys
 from pathlib import Path
 
+from lxml import etree
 from pptx import Presentation
 from pptx.chart.data import CategoryChartData
 from pptx.dml.color import RGBColor
 from pptx.enum.chart import XL_CHART_TYPE, XL_LABEL_POSITION, XL_LEGEND_POSITION
 from pptx.enum.shapes import MSO_SHAPE
 from pptx.enum.text import MSO_ANCHOR, PP_ALIGN
-from pptx.util import Emu, Inches, Pt
+from pptx.oxml.ns import qn
+from pptx.util import Emu, Pt
 
 HERE = Path(__file__).resolve().parent
 TP = HERE.parents[1]
 ASSETS = TP / "reports" / "assets"
 N = json.load(open(HERE / "numbers.json", encoding="utf-8"))
-RES_P = HERE / "results_final.json"
+RES_P = Path(os.environ.get("DECK_RESULTS", HERE / "results_final.json"))
 RES = json.load(open(RES_P, encoding="utf-8")) if RES_P.exists() else {}
 OUT = Path(sys.argv[1]) if len(sys.argv) > 1 else TP / "submission" / "12조_3_발표.pptx"
 
-FONT = "맑은 고딕"
-INK = RGBColor(0x23, 0x2B, 0x33)      # 본문 잉크 (짙은 회청)
-MUTED = RGBColor(0x5F, 0x6B, 0x76)
-LINE = RGBColor(0xD5, 0xDA, 0xDF)
-TINT = RGBColor(0xF1, 0xF4, 0xF6)
-DARK = RGBColor(0x1E, 0x27, 0x30)     # 어두운 장 배경
-WOOD = RGBColor(0xC9, 0x7A, 0x2E)     # 시뮬레이션 탁자 색 = 강조
-WOOD_T = RGBColor(0xFB, 0xEF, 0xE2)
-TEAL = RGBColor(0x1F, 0x7A, 0x6A)     # 우리 개선 조건
-TEAL_T = RGBColor(0xE3, 0xF2, 0xEE)
-GRAY = RGBColor(0x9A, 0xA3, 0xAB)
-WHITE = RGBColor(0xFF, 0xFF, 0xFF)
+SANS, SERIF, MONO = "Noto Sans KR", "Noto Serif KR", "JetBrains Mono"
+
+
+def rgb(h):
+    return RGBColor.from_string(h)
+
+
+BG, COVER, CARD, LINE, BAND = rgb("FAF6F0"), rgb("F3EDE4"), rgb("FFFDF9"), rgb("E9E1D6"), rgb("F3EDE4")
+INK, INK2, MUTED, FAINT = rgb("241E19"), rgb("55493F"), rgb("756558"), rgb("9A8877")
+ACC, ACC_T, RED2 = rgb("7A2E2E"), rgb("F7E9E8"), rgb("B36A67")
+BAR, BAR2, BAR_L = rgb("B9AC9E"), rgb("9A8877"), rgb("E3D9CD")
+BLUE, BLUE_T, SLATE, AMBER, AMBER_T = rgb("1F7FB8"), rgb("E6F0F6"), rgb("2E5163"), rgb("C98A3F"), rgb("FBF1E2")
 
 prs = Presentation()
-prs.slide_width, prs.slide_height = Inches(13.333), Inches(7.5)
+prs.slide_width, prs.slide_height = Emu(12192000), Emu(6858000)  # 13.333 x 7.5 in = 1920 x 1080 px
 BLANK = prs.slide_layouts[6]
-SW = 13.333
+L, R, CW = 112, 1808, 1696       # 왼쪽·오른쪽 여백, 본문 너비 (px)
+TOP, BOTTOM = 270, 940           # 본문 영역 위·아래 (px)
+PAGES = []                        # (slide, 쪽 번호) — 총 쪽수는 끝에서 채운다
 
 
-def txt(slide, x, y, w, h, text, size=16, color=INK, bold=False, align=PP_ALIGN.LEFT,
-        anchor=MSO_ANCHOR.TOP, name=None):
-    """text 는 문자열 또는 문단 리스트. 문단은 문자열 또는 [(글, {옵션})] 런 리스트."""
-    tb = slide.shapes.add_textbox(Inches(x), Inches(y), Inches(w), Inches(h))
+def E(px):
+    return Emu(int(round(px * 6350)))  # 1 px = 1/144 in = 6350 EMU
+
+
+def _font(run, size, color, bold, font):
+    f = run.font
+    f.size = Pt(size / 2)
+    f.bold = bold
+    f.color.rgb = color
+    f.name = font
+    rpr = run._r.get_or_add_rPr()
+    for tag in ("a:ea", "a:cs"):
+        el = rpr.find(qn(tag))
+        if el is None:
+            el = etree.SubElement(rpr, qn(tag))
+        el.set("typeface", font)
+
+
+def T(slide, x, y, w, h, text, size=24, color=INK, bold=False, font=SANS, align=PP_ALIGN.LEFT,
+      anchor=MSO_ANCHOR.TOP, name=None, gap=0, spacing=None):
+    """text: 문자열 또는 문단 리스트. 문단: 문자열 또는 [(글, {size,color,bold,font})] 런 리스트. gap: 문단 사이 px."""
+    tb = slide.shapes.add_textbox(E(x), E(y), E(w), E(h))
     if name:
         tb.name = name
     tf = tb.text_frame
@@ -59,86 +90,155 @@ def txt(slide, x, y, w, h, text, size=16, color=INK, bold=False, align=PP_ALIGN.
     for i, p in enumerate(paras):
         para = tf.paragraphs[0] if i == 0 else tf.add_paragraph()
         para.alignment = align
-        runs = p if isinstance(p, list) else [(p, {})]
-        for r_text, o in runs:
+        if spacing:
+            para.line_spacing = spacing
+        if i and gap:
+            para.space_before = Pt(gap / 2)
+        for r_text, o in (p if isinstance(p, list) else [(p, {})]):
             r = para.add_run()
             r.text = r_text
-            f = r.font
-            f.name = FONT
-            f.size = Pt(o.get("size", size))
-            f.bold = o.get("bold", bold)
-            f.color.rgb = o.get("color", color)
-        if isinstance(p, list) and p and p[0][1].get("space"):
-            para.space_before = Pt(p[0][1]["space"])
+            _font(r, o.get("size", size), o.get("color", color), o.get("bold", bold), o.get("font", font))
     return tb
 
 
-def box(slide, x, y, w, h, fill, line=None, rounded=True, name=None):
-    shp = slide.shapes.add_shape(MSO_SHAPE.ROUNDED_RECTANGLE if rounded else MSO_SHAPE.RECTANGLE,
-                                 Inches(x), Inches(y), Inches(w), Inches(h))
-    if rounded:
-        shp.adjustments[0] = 0.08
-    shp.fill.solid()
-    shp.fill.fore_color.rgb = fill
+def rect(slide, x, y, w, h, fill, line=None, name=None):
+    shp = slide.shapes.add_shape(MSO_SHAPE.RECTANGLE, E(x), E(y), E(w), E(h))
+    if fill is None:
+        shp.fill.background()
+    else:
+        shp.fill.solid()
+        shp.fill.fore_color.rgb = fill
     if line is None:
         shp.line.fill.background()
     else:
         shp.line.color.rgb = line
         shp.line.width = Pt(0.75)
-    shp.shadow.inherit = False
+    st_el = shp._element.find(qn("p:style"))
+    if st_el is not None:  # 테마 그림자·테두리 스타일을 떼어 낸다 (템플릿은 평평한 사각형)
+        shp._element.remove(st_el)
     if name:
         shp.name = name
     return shp
 
 
-def title(slide, t, sub=None, dark=False):
-    txt(slide, 0.6, 0.45, 12.1, 0.8, t, size=30, bold=True, color=WHITE if dark else INK, name="제목")
-    if sub:
-        txt(slide, 0.6, 1.2, 12.1, 0.5, sub, size=16, color=RGBColor(0xC8, 0xD0, 0xD7) if dark else MUTED,
-            name="부제")
+def card(slide, x, y, w, h, name=None):
+    return rect(slide, x, y, w, h, CARD, line=LINE, name=name)
 
 
-def footer(slide, n=None, dark=False):
-    """쪽 번호는 실제 장 순서로 매긴다 (n 은 예전 호출 호환용, 쓰지 않음)."""
-    txt(slide, 0.6, 7.0, 8, 0.3, "12조 · RB-Y1 SmolVLA 성공률 향상 연구", size=10,
-        color=RGBColor(0x8C, 0x97, 0xA1) if dark else GRAY)
-    txt(slide, 11.9, 7.0, 0.85, 0.3, str(len(prs.slides)), size=10, align=PP_ALIGN.RIGHT,
-        color=RGBColor(0x8C, 0x97, 0xA1) if dark else GRAY)
+def callout(slide, x, y, w, h, name=None, color=ACC, tint=ACC_T):
+    rect(slide, x, y, w, h, tint, name=name)
+    rect(slide, x, y, 5, h, color)
 
 
-def new_slide(dark=False):
+def rule(slide, x, y, w, color=INK, weight=3):
+    rect(slide, x, y, w, weight, color)
+
+
+def new_slide(title, msg, source, notes=None):
+    """본문 장: 배경 · 제목 위 막대 · 세리프 제목 · 적갈색 한 줄 메시지 · 아래 출처와 쪽 번호."""
     s = prs.slides.add_slide(BLANK)
-    if dark:
-        bg = s.background.fill
-        bg.solid()
-        bg.fore_color.rgb = DARK
+    bg = s.background.fill
+    bg.solid()
+    bg.fore_color.rgb = BG
+    rect(s, L, 96, CW, 5, ACC, name="제목 막대")
+    T(s, L, 110, CW, 82, title, size=56, bold=True, font=SERIF, name="제목")
+    T(s, L, 196, CW, 46, msg, size=30, color=ACC, name="한 줄 메시지")
+    rect(s, L, 972, CW, 1, LINE)
+    T(s, L, 988, 1300, 36, source, size=24, color=FAINT, name="출처")
+    PAGES.append(s)
+    if notes:
+        s.notes_slide.notes_text_frame.text = notes
     return s
 
 
-def stat(slide, x, y, w, big, label, color=INK, big_size=40, name=None):
-    txt(slide, x, y, w, 0.75, big, size=big_size, bold=True, color=color, name=name)
-    txt(slide, x, y + 0.8, w, 0.7, label, size=13, color=MUTED)
+def poster(mp4, at_sec):
+    out = HERE / "posters" / f"{Path(mp4).stem}_{int(at_sec * 10):04d}.jpg"
+    out.parent.mkdir(exist_ok=True)
+    if not out.exists():
+        subprocess.run(["ffmpeg", "-loglevel", "error", "-y", "-ss", f"{at_sec:.2f}", "-i", str(mp4),
+                        "-frames:v", "1", "-q:v", "3", str(out)], check=True)
+    return out
 
 
-def style_chart(ch, legend=False, size=12):
-    ch.font.name = FONT
-    ch.font.size = Pt(size)
+def movie(slide, mp4, x, y, w, name, at_sec=2.6):
+    """16:9 영상. 클릭하면 재생. 포스터는 at_sec 초 프레임."""
+    h = w * 9 / 16
+    m = slide.shapes.add_movie(str(mp4), E(x), E(y), E(w), E(h), poster_frame_image=str(poster(mp4, at_sec)),
+                               mime_type="video/mp4")
+    m.name = name
+    return h
+
+
+def hbars(slide, x, y, rows, label_w, max_w, vmax, bar_h=38, gap=12, value_w=260, size=24):
+    """템플릿식 가로 막대: 오른쪽 정렬 이름 · 막대 · 고정폭 숫자. rows: dict(label, value, color, text, bold, pending)."""
+    for i, r in enumerate(rows):
+        yy = y + i * (bar_h + gap)
+        bold = r.get("bold", False)
+        T(slide, x, yy, label_w, bar_h, r["label"], size=size, color=INK if bold else INK2, bold=bold,
+          align=PP_ALIGN.RIGHT, anchor=MSO_ANCHOR.MIDDLE)
+        bx = x + label_w + 16
+        if r.get("pending"):
+            shp = rect(slide, bx, yy, max_w * 0.5, bar_h, AMBER_T, line=AMBER, name=f"평가 중 자리 {i}")
+            shp.line.dash_style = 4  # 파선
+            T(slide, bx + max_w * 0.5 + 16, yy, value_w, bar_h, r.get("text", "평가 중"), size=size, color=AMBER, bold=True,
+              anchor=MSO_ANCHOR.MIDDLE)
+            continue
+        bw = max(2, max_w * r["value"] / vmax)
+        rect(slide, bx, yy, bw, bar_h, r.get("color", BAR), name=f"막대 {r['label']}")
+        T(slide, bx + bw + 16, yy, value_w, bar_h, r.get("text", f"{r['value']:g}"), size=size, font=MONO,
+          color=r.get("vcolor", INK), bold=bold, anchor=MSO_ANCHOR.MIDDLE)
+    return y + len(rows) * (bar_h + gap) - gap
+
+
+def style_chart(ch, legend=False):
+    """네이티브 차트를 템플릿 색·글꼴로: 제목 없음, 배경 투명, 옅은 격자."""
+    ch.has_title = False
+    ch.font.name = SANS
+    ch.font.size = Pt(12)
     ch.font.color.rgb = MUTED
     ch.has_legend = legend
     if legend:
         ch.legend.position = XL_LEGEND_POSITION.TOP
         ch.legend.include_in_layout = False
         ch.legend.font.size = Pt(12)
-        ch.legend.font.name = FONT
+        ch.legend.font.name = SANS
+        ch.legend.font.color.rgb = INK2
     va = ch.value_axis
     va.has_major_gridlines = True
     va.major_gridlines.format.line.color.rgb = LINE
     va.format.line.fill.background()
-    va.tick_labels.font.size = Pt(11)
+    va.tick_labels.font.size = Pt(12)
     ca = ch.category_axis
-    ca.format.line.color.rgb = LINE
+    ca.format.line.color.rgb = BAR
     ca.tick_labels.font.size = Pt(12)
     ca.tick_labels.font.color.rgb = INK
+    cs = ch._chartSpace
+    A = "http://schemas.openxmlformats.org/drawingml/2006/main"
+    for rpr in cs.iter("{%s}defRPr" % A, "{%s}rPr" % A):  # 한글(ea)에도 같은 글꼴을 지정한다
+        lat = rpr.find(qn("a:latin"))
+        if lat is not None and rpr.find(qn("a:ea")) is None:
+            ea = etree.Element(qn("a:ea"))
+            ea.set("typeface", lat.get("typeface"))
+            lat.addnext(ea)
+    for parent, after in ((cs, cs.find(qn("c:chart"))), (cs.find(qn("c:chart")).find(qn("c:plotArea")), None)):
+        sp = etree.fromstring('<c:spPr xmlns:c="http://schemas.openxmlformats.org/drawingml/2006/chart" '
+                              'xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main">'
+                              '<a:noFill/><a:ln><a:noFill/></a:ln></c:spPr>')
+        if after is not None:
+            after.addnext(sp)
+        else:
+            parent.append(sp)
+
+
+def labels(series, fmt="0", color=INK, size=24):
+    dl = series.data_labels
+    dl.show_value = True
+    dl.number_format = fmt
+    dl.number_format_is_linked = False
+    dl.position = XL_LABEL_POSITION.OUTSIDE_END
+    dl.font.size = Pt(size / 2)
+    dl.font.name = MONO
+    dl.font.color.rgb = color
 
 
 def color_points(series, colors):
@@ -148,430 +248,511 @@ def color_points(series, colors):
         pt.format.fill.fore_color.rgb = c
 
 
-def labels(series, fmt='0', size=12, color=INK, pos=XL_LABEL_POSITION.OUTSIDE_END):
-    dl = series.data_labels
-    dl.show_value = True
-    dl.number_format = fmt
-    dl.number_format_is_linked = False
-    dl.position = pos
-    dl.font.size = Pt(size)
-    dl.font.name = FONT
-    dl.font.color.rgb = color
-    dl.font.bold = True
-
-
-def poster(mp4, at_sec=None):
-    """영상의 한 프레임을 포스터로 뽑는다 (scratch 가 아니라 slides_material/posters)."""
-    out = HERE / "posters" / (Path(mp4).stem + ".jpg")
-    out.parent.mkdir(exist_ok=True)
-    if not out.exists():
-        dur = float(subprocess.check_output(["ffprobe", "-v", "error", "-show_entries", "format=duration",
-                                             "-of", "csv=p=0", str(mp4)]).decode().strip())
-        t = at_sec if at_sec is not None else dur * 0.45
-        subprocess.run(["ffmpeg", "-loglevel", "error", "-y", "-ss", f"{t:.2f}", "-i", str(mp4),
-                        "-frames:v", "1", "-q:v", "3", str(out)], check=True)
-    return out
-
-
-def movie(slide, mp4, x, y, w, name):
-    from PIL import Image
-    pst = poster(mp4)
-    iw, ih = Image.open(pst).size
-    h = w * ih / iw
-    m = slide.shapes.add_movie(str(mp4), Inches(x), Inches(y), Inches(w), Inches(h),
-                               poster_frame_image=str(pst), mime_type="video/mp4")
-    m.name = name
-    return h
-
-
 C = N["conditions"]
 B = C["baseline"]
+JS, KH = C["Junsung_FP32_25k"], C["Kyunghan_100k"]
 TASKS = [f"T{i}" for i in range(1, 11)]
+st = N["failure_stages_mean_of_3"]["baseline"]
+tot_fail = sum(st.values())
 W_RES, P_RES = RES.get("W"), RES.get("P")
 FINAL = RES.get("final")  # "W" 또는 "P"
-PENDING = "dell05 공식 평가 중 (12/15 저녁 끝 예정)"
+FIN = (W_RES if FINAL == "W" else P_RES) if (W_RES and P_RES and FINAL) else None
+FIN_NAME = {"W": "W 잡는 순간 가중", "P": "P 잡을 자세 미리 맞히기"}.get(FINAL, "")
+STAGES = [("approach", "접근"), ("grasp", "파지"), ("transport", "운반"), ("place_manipulate", "배치·조작"),
+          ("timeout", "시간 초과")]
 
-# ---------------------------------------------------------------- 1 제목
-s = new_slide(dark=True)
-txt(s, 0.8, 1.5, 11.5, 0.5, "로보틱스 시뮬레이션 · 팀 프로젝트", size=16, color=RGBColor(0xC8, 0xD0, 0xD7))
-txt(s, 0.8, 2.0, 11.5, 1.6, ["RB-Y1 SmolVLA 성공률 향상 연구",
-                             [("물체를 잡는 순간에서 실패한다 — 어디서, 왜, 무엇이 고쳤나", {"size": 20, "bold": False,
-                                                                       "color": RGBColor(0xE6, 0xC2, 0x9A)})]],
-    size=40, bold=True, color=WHITE, name="발표 제목")
-roles = [("김경한", "학습량 확장(2.5만 → 10만 step) · 재계획과 팔 자세 입력 진단 · 팔 자세 잡음 실험"),
-         ("박형근", "팀 리드 · 실패 단계 진단 · 시범 개입 실험 4개 · 학습 개입(W·P) · 평가 환경(Spark·dell05)"),
-         ("오준성", "학습 정밀도(FP32) 실험 · 전체 평가와 실패 원인 집계")]
+
+def stage_of(d, k):
+    return d.get(k, d.get("place")) if k == "place_manipulate" else d.get(k)
+
+
+# ================================================================ 1 표지
+s = prs.slides.add_slide(BLANK)
+bg = s.background.fill
+bg.solid()
+bg.fore_color.rgb = COVER
+card(s, 128, 112, 1664, 856, name="표지 카드")
+T(s, 224, 214, 1472, 40, "ROBOTICS SIMULATION · 팀 프로젝트 · 팀 12", size=24, color=ACC, name="표지 머리글")
+T(s, 224, 268, 1472, 116, "RB-Y1 SmolVLA 성공률 향상 연구", size=80, bold=True, font=SERIF, name="발표 제목")
+T(s, 224, 400, 1472, 120, "기준 모델이 어디서, 왜 물체를 놓치는지 진단하고 시범 쪽 · 학습 쪽 개입을 한 요인씩 검증했다",
+  size=38, bold=True, color=ACC, font=SERIF, name="표지 부제")
+roles = [("김경한", "학습량 확장 (2.5만 → 10만 step) · 재계획과 팔 자세 입력 진단 · 팔 자세 잡음 실험"),
+         ("박형근", "팀 리드 · 실패 단계 진단 · 시범 개입 실험 · 학습 개입 (W · P) · 평가 환경"),
+         ("오준성", "학습 정밀도 (FP32) 실험 · 전체 평가와 실패 원인 집계")]
 for i, (nm, rl) in enumerate(roles):
-    y = 4.35 + i * 0.62
-    txt(s, 0.8, y, 1.4, 0.5, nm, size=18, bold=True, color=WHITE)
-    txt(s, 2.2, y + 0.03, 10.3, 0.5, rl, size=15, color=RGBColor(0xC8, 0xD0, 0xD7))
-txt(s, 0.8, 6.45, 11, 0.4, "12조 · 2026-12-17 최종 발표 · 역할은 초안 (형근 확인)", size=12,
-    color=RGBColor(0x8C, 0x97, 0xA1))
+    x = 224 + i * (469 + 32)
+    T(s, x, 660, 469, 150, [[(nm, {"bold": True, "color": INK}), ("  ·  " + rl, {})]], size=24, color=INK2,
+      name=f"역할 {nm}")
+rect(s, 224, 838, 1472, 1, LINE)
+for i, (k, v) in enumerate([("팀 12", "로보틱스 시뮬레이션"), ("발표", "2026.12.17"),
+                            ("환경", "Isaac Sim RB-Y1 · LeRobot SmolVLA")]):
+    T(s, 224 + [0, 420, 760][i], 866, 700, 40, [[(k, {"bold": True}), ("  " + v, {})]], size=26, color=MUTED)
+s.notes_slide.notes_text_frame.text = ("[~15초] 팀 소개와 역할. RB-Y1 양팔 로봇이 탁자 위 조작 task 10개를 하는 SmolVLA 정책의 성공률을 높이는 "
+                                       "프로젝트. 어디서 실패하는지 먼저 진단하고, 개입을 한 요인씩 검증한 순서로 말한다.")
 
-# ---------------------------------------------------------------- 2 과제와 기준 성능
-s = new_slide()
-title(s, "기준 모델은 500회 중 281회 성공한다",
-      "smolvla_base 에서 시범 500개(task당 50)로 2.5만 step 학습 · 공개 seed 100000~100049 · task당 50회")
+# ================================================================ 2 기준 성능
+s = new_slide("기준 모델 — 500회 중 281회 성공",
+              "smolvla_base에서 시범 500개로 2.5만 step 학습 · T3 · T7 · T10은 50회 중 10~14회뿐",
+              "기준 모델 공식 평가 3회 (eval_smolvla_t1_t10 · r2 · r3) · numbers.json",
+              "[~40초] 과제가 준 기준 파이프라인 그대로: smolvla_base, task당 시범 50개, 2.5만 step. 공개 seed 100000~100049, task당 50회. "
+              "같은 모델을 세 번 평가해 281.3 ± 5.0. 오른쪽이 task 10개 장면. 낮은 task는 작은 물체 집기(T3 · T10)와 서랍+그릇(T7).")
+T(s, L, TOP, 880, 36, "task별 성공 수 / 50 · 공식 평가 3회 평균", size=24, color=MUTED)
 cd = CategoryChartData()
 cd.categories = TASKS
 cd.add_series("기준 3회 평균", [B["per_task_mean"][t] for t in TASKS])
-gf = s.shapes.add_chart(XL_CHART_TYPE.COLUMN_CLUSTERED, Inches(0.6), Inches(1.95), Inches(8.3), Inches(4.8), cd)
+gf = s.shapes.add_chart(XL_CHART_TYPE.COLUMN_CLUSTERED, E(L), E(TOP + 44), E(880), E(420), cd)
 gf.name = "기준 task별 차트"
 ch = gf.chart
 style_chart(ch)
-ch.value_axis.maximum_scale = 50
-ch.value_axis.minimum_scale = 0
-ch.value_axis.major_unit = 10
+ch.value_axis.maximum_scale, ch.value_axis.minimum_scale, ch.value_axis.major_unit = 55, 0, 10
+ch.plots[0].gap_width = 60
 ser = ch.plots[0].series[0]
-ch.plots[0].gap_width = 70
-color_points(ser, [WOOD if B["per_task_mean"][t] < 20 else GRAY for t in TASKS])
+color_points(ser, [ACC if B["per_task_mean"][t] < 15 else (RED2 if B["per_task_mean"][t] < 20 else BAR) for t in TASKS])
 labels(ser, fmt="0.0")
-box(s, 9.3, 1.95, 3.45, 4.8, TINT, name="기준 요약 카드")
-stat(s, 9.6, 2.2, 3.0, "281.3 ± 5.0", "10 task 합계 / 500회\n공식 평가 3회 평균 ± 표준편차", big_size=32)
-stat(s, 9.6, 3.75, 3.0, "T3 · T10 · T7", "가장 낮은 task (10~14회)\n작은 물체 집기·서랍과 그릇", color=WOOD, big_size=26)
-txt(s, 9.6, 5.3, 2.95, 1.3, "같은 모델을 다시 평가해도 task마다 최대 5회 달라진다 → 모든 비교를 3회 평균으로 했다",
-    size=13, color=INK)
-footer(s, 2)
+callout(s, L, 762, 880, 170, name="기준 합계")
+T(s, L + 32, 780, 440, 84, "281.3 ± 5.0", size=60, color=ACC, font=MONO, anchor=MSO_ANCHOR.MIDDLE)
+T(s, L + 32, 872, 440, 40, "10 task 합계 / 500회", size=24, color=INK2)
+T(s, L + 490, 772, 366, 150, "공식 평가 3회 평균 ± 표준편차. 같은 모델도 다시 평가하면 task마다 최대 5회 달라져, 모든 비교를 3회 평균으로 했다",
+  size=24, color=INK2, anchor=MSO_ANCHOR.MIDDLE)
+T(s, 1052, TOP, 756, 36, "task 10개 장면 (기준 모델 평가 영상의 한 장면)", size=24, color=MUTED)
+pic = s.shapes.add_picture(str(ASSETS / "tasks_grid_3x4b.jpg"), E(1052), E(TOP + 44), height=E(618))
+pic.name = "task 10개 장면 모음"
 
-# ---------------------------------------------------------------- 3 진단 1
-s = new_slide()
-title(s, "실패는 대부분 물체를 잡는 순간에 있다",
-      "기준 모델 실패 218.7회(3회 평균)를 단계로 나눔 · failure_analysis.py")
-st = N["failure_stages_mean_of_3"]["baseline"]
-stage_names = [("approach", "접근"), ("grasp", "파지"), ("transport", "운반"),
-               ("place_manipulate", "배치·조작"), ("timeout", "시간 초과")]
-cd = CategoryChartData()
-cd.categories = [k for _, k in stage_names]
-cd.add_series("실패 수", [st[k] for k, _ in stage_names])
-gf = s.shapes.add_chart(XL_CHART_TYPE.BAR_CLUSTERED, Inches(0.6), Inches(1.95), Inches(5.6), Inches(3.6), cd)
-gf.name = "실패 단계 차트"
-ch = gf.chart
-style_chart(ch)
-ch.category_axis.reverse_order = True
-ch.value_axis.visible = False
-ch.value_axis.has_major_gridlines = False
-ch.plots[0].gap_width = 50
-ser = ch.plots[0].series[0]
-color_points(ser, [GRAY, WOOD, GRAY, WOOD, GRAY])
-labels(ser, fmt="0.0")
-txt(s, 0.6, 5.75, 5.6, 1.1, [[("파지 103 + 배치·조작 76 = 실패의 82%. ", {"bold": True}),
-                              ("배치·조작 실패는 서랍·문을 끝까지 밀거나 당기지 못한 것이다.", {})]], size=14)
-pic = s.shapes.add_picture(str(ASSETS / "diag_baseline_B_grasp_offset.png"), Inches(6.55), Inches(1.95),
-                           width=Inches(6.2))
+# ================================================================ 3 진단 1 — 실패 단계
+s = new_slide("진단 1 — 어디서 실패하나",
+              f"실패 {tot_fail:.1f}회 중 파지 {st['grasp']:.0f} · 배치·조작 {st['place_manipulate']:.0f} — "
+              f"{100 * (st['grasp'] + st['place_manipulate']) / tot_fail:.0f}%가 이 두 단계",
+              "failure_analysis.json (기준 평가 3회 평균) · tools/diag_baseline.py",
+              "[~40초] 실패 218.7회를 단계로 나누면 파지가 103회로 가장 많다. 오른쪽: 그리퍼를 닫으라는 명령이 나온 순간 손끝과 물체 중심의 "
+              "어긋남. 작은 물체는 2 cm 안이어야 잡히는데 놓친 시도는 4~5 cm 벗어나 있다. 다음 두 장에서 실제 장면을 본다.")
+T(s, L, TOP, 600, 36, "실패 단계 (공식 평가 3회 평균, 회)", size=24, color=MUTED)
+y = hbars(s, L, TOP + 56, [
+    {"label": "접근", "value": st["approach"], "text": f"{st['approach']:.1f}"},
+    {"label": "파지", "value": st["grasp"], "text": f"{st['grasp']:.1f}", "color": ACC, "bold": True, "vcolor": ACC},
+    {"label": "운반", "value": st["transport"], "text": f"{st['transport']:.1f}"},
+    {"label": "배치·조작", "value": st["place_manipulate"], "text": f"{st['place_manipulate']:.1f}", "color": RED2, "bold": True},
+    {"label": "시간 초과", "value": st["timeout"], "text": f"{st['timeout']:.1f}"}],
+    label_w=150, max_w=300, vmax=110, bar_h=44, gap=16, value_w=110)
+callout(s, L, y + 40, 600, 150, name="단계 요약")
+T(s, L + 32, y + 40, 544, 150,
+  [[(f"파지 {st['grasp']:.0f} + 배치·조작 {st['place_manipulate']:.0f} = 실패의 "
+     f"{100 * (st['grasp'] + st['place_manipulate']) / tot_fail:.0f}%", {"bold": True, "color": ACC, "size": 26})],
+   "파지 = 물체를 들지 못함 · 배치·조작 = 서랍 · 문 · 손잡이를 끝까지 못 움직임"], size=24, color=INK2,
+  anchor=MSO_ANCHOR.MIDDLE, gap=8)
+T(s, L, y + 216, 600, 110, "단계 판정은 failure_analysis.py의 자동 규칙 (물체가 들린 높이 · 관절 위치)", size=24, color=MUTED)
+T(s, 760, TOP, 1048, 36, "닫기 명령 순간의 손끝(점)과 물체 중심(+) · task별", size=24, color=MUTED)
+card(s, 760, TOP + 44, 1048, 540, name="손끝 위치 그림 배경")
+pic = s.shapes.add_picture(str(ASSETS / "diag_baseline_B_grasp_offset.png"), E(768), E(TOP + 52), width=E(1032))
 pic.name = "닫기 순간 손끝 위치 그림"
-txt(s, 6.55, 1.95 + pic.height / 914400 + 0.1, 6.2, 0.9,
-    [[("닫기 명령 순간 손끝(점)과 물체 중심(+). ", {"bold": True}),
-      ("작은 물체는 2cm 안이어야 잡히는데, 놓친 시도(회색)는 4~5cm 어긋나 있다.", {})]], size=13)
-footer(s, 3)
-
-# ---------------------------------------------------------------- 3a·3b 실패 장면 영상 (기준 모델)
-def failure_gallery(head, sub, clips, note):
-    s = new_slide()
-    title(s, head, sub)
-    W = 3.95
-    for i, (mp4, task, stage, fact) in enumerate(clips):
-        x = 0.6 + i * (W + 0.15)
-        h = movie(s, ASSETS / mp4, x, 1.95, W, f"기준 {task} {stage} 실패 영상")
-        txt(s, x, 1.95 + h + 0.1, W, 0.4, [[(task, {"bold": True}), ("  ·  " + stage, {"color": WOOD, "bold": True})]],
-            size=14)
-        txt(s, x, 1.95 + h + 0.5, W, 0.8, fact, size=13, color=MUTED)
-    box(s, 0.6, 5.55, 12.15, 1.15, WOOD_T, name="장면 요약")
-    txt(s, 0.9, 5.65, 11.6, 0.95, note, size=15, anchor=MSO_ANCHOR.MIDDLE)
-    footer(s)
+T(s, 760, TOP + 600, 1048, 80, [[("작은 물체는 2 cm 안이어야 잡힌다. ", {"bold": True}),
+                                 ("놓친 시도(회색)는 4~5 cm 어긋난 채 닫혔다", {})]], size=24, color=INK2)
 
 
-tot_fail = sum(st.values())
-failure_gallery(
-    "파지 실패: 손이 물체를 밀기만 하고 들지 못한다",
-    f"기준 모델 실제 실패 영상 (공개 seed, 클릭하면 재생) · 파지 실패 {st['grasp']:.0f}회 = 실패의 {100 * st['grasp'] / tot_fail:.0f}%",
-    [("T1_failure_seed100001.mp4", "T1 그릇을 접시에", "파지", "그릇을 6cm 밀었지만 1.6cm밖에 들리지 않음 · seed 100001"),
-     ("T10_failure_seed100000.mp4", "T10 캔 두 개를 바구니에", "파지", "토마토 소스를 7cm 밀고 0.9cm만 들림 · seed 100000"),
-     ("T9_failure_seed100001.mp4", "T9 그릇을 아래 서랍에", "파지", "그릇을 4cm 밀고 1.4cm만 들림 · seed 100001")],
-    [[("세 장면 모두 손이 물체 옆에서 닫혀 물체를 민다. ", {"bold": True}),
-      ("닫힌 뒤에도 다시 잡지 않고 다음 동작(운반·놓기)으로 넘어간다 → 다음 장의 숫자로 확인", {})]])
-failure_gallery(
-    "운반·조작 실패: 들거나 열기는 하지만 끝까지 못 간다",
-    f"기준 모델 실제 실패 영상 (공개 seed) · 운반 {st['transport']:.0f}회 · 배치·조작 {st['place_manipulate']:.0f}회",
-    [("T8_failure_seed100002.mp4", "T8 그릇 쌓기", "운반", "가운데 그릇을 들었지만 목표에서 28.7cm 떨어진 곳에 놓음 · seed 100002"),
-     ("T4_failure_seed100000.mp4", "T4 위 서랍 열기", "조작", "서랍을 11.3cm 열고 멈춤 (성공 기준 11.5cm) · seed 100000"),
-     ("T6_failure_seed100000.mp4", "T6 스토브 켜기", "조작", "손잡이를 0.04 rad만 돌림 (성공 기준 0.35 rad) · seed 100000")],
-    [[("조작 실패는 방향은 맞지만 마지막 몇 cm·각도가 모자라다. ", {"bold": True}),
-      ("이 발표는 실패가 가장 많은 파지 단계에 집중한다", {})]])
+# ================================================================ 4·5 실패 장면 영상 (기준 모델, 2배 확대)
+def gallery(title, msg, source, clips, note, notes):
+    s = new_slide(title, msg, source, notes)
+    W = 544
+    for i, (mp4, task, stage, fact, at) in enumerate(clips):
+        x = L + i * (W + 32)
+        h = movie(s, ASSETS / mp4, x, TOP, W, f"기준 {task} 실패 영상", at_sec=at)
+        T(s, x, TOP + h + 14, W, 40, [[(task, {"bold": True}), ("   " + stage, {"color": ACC, "bold": True})]], size=26)
+        T(s, x, TOP + h + 58, W, 110, fact, size=24, color=INK2)
+    callout(s, L, 790, CW, 130, name="장면 요약")
+    T(s, L + 32, 790, CW - 64, 130, note, size=26, anchor=MSO_ANCHOR.MIDDLE)
+    return s
 
-# ---------------------------------------------------------------- 4 진단 2
-s = new_slide()
-title(s, "놓쳐도 다시 잡지 않고 그대로 진행한다",
-      "기준 평가 3회의 첫 닫기 1,189건을 전부 셈 · 아래는 T3 seed 100000 실패 영상(기준 모델)")
-h = movie(s, ASSETS / "T3_failure_seed100000.mp4", 0.6, 1.95, 7.4, "기준 T3 실패 영상")
-txt(s, 0.6, 1.95 + h + 0.1, 7.4, 0.5, "케첩을 놓친 뒤 빈손으로 바구니까지 운반하고 놓는 동작을 끝까지 한다",
-    size=13, color=MUTED)
-for i, (big, lab, col) in enumerate([("38%", "첫 닫기에서 물체를 놓침\n(447 / 1,189)", WOOD),
-                                     ("21%", "놓친 뒤 물체 5cm 안으로\n손이 돌아옴", INK),
-                                     ("3%", "놓친 뒤 결국 성공\n(13 / 447)", WOOD)]):
-    y = 1.95 + i * 1.6
-    box(s, 8.45, y, 4.3, 1.4, TINT, name=f"수치 카드 {i + 1}")
-    txt(s, 8.75, y + 0.18, 1.6, 1.0, big, size=36, bold=True, color=col, anchor=MSO_ANCHOR.MIDDLE)
-    txt(s, 10.35, y + 0.2, 2.3, 1.0, lab, size=13, anchor=MSO_ANCHOR.MIDDLE)
-footer(s, 4)
 
-# ---------------------------------------------------------------- 5 진단 3
-s = new_slide()
-title(s, "정책은 영상보다 팔 자세를 따라 손을 뻗는다",
-      "같은 장면에서 물체만 옮겨 보고, 재계획 순간의 예측이 무엇을 따르는지 쟀다")
-cards = [("물체가 1cm 옮겨질 때", "손끝은 0.0~0.5cm만 따라간다", "1이면 완전히 따라감 · 박형근 측정 (T1·T2·T9·T10)", WOOD),
-         ("재계획 순간의 예측이 따르는 정도", "영상 0.07~0.32 · 팔 자세 0.67~0.96",
-          "팔이 출발한 뒤 · 김경한 측정 (8개 시점)", WOOD),
-         ("영상에 물체 위치 정보는 있다", "영상 토큰 9개로 위치를 0.7~0.8cm 오차로 맞힘",
-          "선형 회귀 · 김경한 측정 · 정보가 없는 게 아니라 정책이 쓰지 않는다", TEAL)]
-for i, (head, big, foot, col) in enumerate(cards):
-    x = 0.6 + i * 4.12
-    box(s, x, 1.95, 3.9, 3.0, TINT, name=f"진단 카드 {i + 1}")
-    txt(s, x + 0.3, 2.2, 3.3, 0.5, head, size=14, color=MUTED)
-    txt(s, x + 0.3, 2.75, 3.3, 1.3, big, size=22, bold=True, color=col)
-    txt(s, x + 0.3, 4.1, 3.3, 0.8, foot, size=12, color=MUTED)
-box(s, 0.6, 5.25, 12.15, 1.45, WOOD_T, name="진단 결론")
-txt(s, 0.9, 5.4, 11.6, 1.2,
-    [[("이유 (추정): ", {"bold": True, "color": WOOD}),
-      ("시범에서는 팔이 움직이기 시작하면 손 위치와 물체 위치의 상관이 1.00이다. 팔 자세만 봐도 목표가 보이므로 "
-       "정책은 이 쉬운 단서를 배웠다. 첫 예측이 어긋나면 팔 자세가 틀린 목표를 가리키고, 재계획은 그것을 믿는다.", {})]],
-    size=15, anchor=MSO_ANCHOR.MIDDLE)
-footer(s, 5)
+gallery("파지 실패 — 손이 물체를 밀기만 하고 들지 못한다",
+        f"기준 모델의 실제 실패 장면 · 파지 실패 {st['grasp']:.0f}회 = 전체 실패의 {100 * st['grasp'] / tot_fail:.0f}%",
+        "기준 평가 영상 (공개 seed) · 집는 순간 앞뒤만 잘라 2배 확대한 사본 · failure_analysis.json",
+        [("zoom_base_T1_grasp_seed100001.mp4", "T1 그릇 → 접시", "파지 실패",
+          "그릇을 6 cm 밀었고 1.6 cm밖에 들리지 않았다 · seed 100001", 2.6),
+         ("zoom_base_T10_grasp_seed100000.mp4", "T10 캔 2개 → 바구니", "파지 실패",
+          "토마토 소스를 7 cm 밀었고 0.9 cm만 들렸다 · seed 100000", 2.6),
+         ("zoom_base_T9_grasp_seed100001.mp4", "T9 그릇 → 아래 서랍", "파지 실패",
+          "그릇을 4 cm 밀었고 1.4 cm만 들렸다 · seed 100001", 2.6)],
+        [[("세 장면 모두 손이 물체 옆에서 닫혀 물체를 민다. ", {"bold": True, "color": ACC}),
+          ("닫은 뒤에도 다시 잡지 않고 빈손으로 다음 동작(운반 · 놓기)을 이어 간다", {})]],
+        "[~45초] 영상 세 개를 차례로 재생(각 13~16초, 클릭). 숫자는 failure_analysis의 측정값: 물체가 밀린 거리와 최대로 들린 높이. "
+        "공통점: 손이 물체 옆에서 닫히고, 그 뒤에도 빈손으로 운반·놓기 동작을 계속한다.")
+gallery("운반 · 조작 실패 — 들거나 열기는 하지만 끝까지 못 간다",
+        f"기준 모델의 실제 실패 장면 · 운반 {st['transport']:.0f}회 · 배치·조작 {st['place_manipulate']:.0f}회",
+        "기준 평가 영상 (공개 seed) · 2배 확대한 사본 · failure_analysis.json",
+        [("zoom_base_T8_transport_seed100002.mp4", "T8 그릇 쌓기", "운반 실패",
+          "가운데 그릇을 들었지만 목표에서 28.7 cm 떨어진 곳에 놓았다 · seed 100002", 5.0),
+         ("zoom_base_T4_drawer_seed100000.mp4", "T4 위 서랍 열기", "조작 실패",
+          "서랍을 11.3 cm 열고 멈췄다 (성공 기준 11.5 cm) · seed 100000", 5.5),
+         ("zoom_base_T6_stove_seed100000.mp4", "T6 스토브 켜기", "조작 실패",
+          "손잡이를 0.04 rad만 돌렸다 (성공 기준 0.35 rad) · seed 100000", 3.0)],
+        [[("조작 실패는 방향은 맞지만 마지막 몇 cm · 각도가 모자란다. ", {"bold": True, "color": ACC}),
+          ("이 발표는 실패가 가장 많은 파지 단계에 집중한다", {})]],
+        "[~30초] 나머지 단계의 대표 장면. T8은 들었지만 엉뚱한 곳에 놓음, T4는 서랍이 2 mm 모자람, T6은 손잡이를 거의 못 돌림. "
+        "여기서는 짧게 보고, 가장 많은 파지 실패로 돌아간다.")
 
-# ---------------------------------------------------------------- 6 실험 방법
-s = new_slide()
-title(s, "가설마다 한 요인만 바꾸고, 판정 규칙을 결과 전에 고정했다",
-      "고정: smolvla_base 시작 · 시범 ≤ 500개(task당 ≤ 100, seed 0~9999) · 학습 seed 1000 · VRAM 16GB 이하 · 공식 평가 스크립트")
+# ================================================================ 6 진단 2 — 다시 잡지 않는다
+s = new_slide("진단 2 — 놓쳐도 다시 잡지 않는다",
+              "첫 닫기의 38%가 빗나가고, 빗나간 뒤 성공으로 끝난 것은 3%뿐",
+              "기준 평가 3회의 첫 닫기 1,189건 전수 · tools/diag_grasp_recover.py · T3 seed 100000 영상 (2배 확대)",
+              "[~40초] 영상: 기준 모델 T3 seed 100000. 케첩 옆에서 닫고, 빈손으로 바구니까지 가서 놓는 동작을 끝까지 한다. "
+              "기준 평가 3회의 첫 닫기 1,189건을 모두 세면 38%가 빗나가고, 그중 손이 물체 5 cm 안으로 돌아오는 것은 21%, 결국 성공은 3%.")
+h = movie(s, ASSETS / "zoom_base_T3_grasp_seed100000.mp4", L, TOP, 1000, "기준 T3 실패 영상 (확대)", at_sec=2.6)
+T(s, L, TOP + h + 14, 1000, 80, [[("T3 케첩 → 바구니 · seed 100000. ", {"bold": True}),
+                                  ("케첩 옆에서 닫은 뒤 빈손으로 바구니까지 가서 놓는 동작을 끝까지 한다", {})]],
+  size=24, color=INK2)
+for i, (big, head, sub) in enumerate([("38%", "첫 닫기에서 물체를 놓침", "447 / 1,189건"),
+                                      ("21%", "놓친 뒤 손이 물체 5 cm 안으로 돌아옴", "447건 중"),
+                                      ("3%", "놓친 뒤 결국 성공", "13 / 447건")]):
+    y = TOP + i * 216
+    rule(s, 1160, y, 648)
+    T(s, 1160, y + 22, 250, 110, big, size=80, color=ACC, font=MONO, anchor=MSO_ANCHOR.MIDDLE)
+    T(s, 1420, y + 22, 388, 110, [[(head, {"bold": True, "size": 26})], [(sub, {"color": MUTED})]], size=24,
+      anchor=MSO_ANCHOR.MIDDLE, gap=4)
+
+# ================================================================ 7 진단 3 — 팔 자세를 따른다
+s = new_slide("진단 3 — 왜 빗나가고, 왜 고치지 못하나",
+              "정책은 카메라 영상보다 자기 팔 자세를 따라 손을 뻗는다",
+              "박형근 측정 (물체 이동 실험, T1 · T2 · T9 · T10) · 김경한 보고서 12/14 (재계획 시점 8개, 영상 토큰 선형 회귀)",
+              "[~50초] 같은 장면에서 물체만 1 cm 옮기면 손끝은 0~0.5 cm만 따라간다. 재계획 순간의 예측은 영상보다 팔 자세를 따른다(경한 측정). "
+              "그런데 영상 토큰에서 물체 위치는 0.7~0.8 cm 오차로 읽힌다 — 정보가 없는 게 아니라 쓰지 않는다. 아래는 추정: 시범에서는 팔이 "
+              "움직이기 시작하면 팔 자세만으로 목표를 알 수 있어 그 쉬운 단서를 배웠다.")
+blocks = [("물체를 1 cm 옮기면", "0.0~0.5 cm", "손끝이 따라간 거리 (1 cm면 완전히 따라감)", "박형근 측정"),
+          ("재계획 순간 예측이 따르는 정도", "영상 0.07~0.32", "팔 자세는 0.67~0.96 (팔 출발 뒤 8개 시점)", "김경한 측정"),
+          ("영상 토큰 9개로 물체 위치를 읽으면", "오차 0.7~0.8 cm", "정보는 영상에 있지만 정책이 쓰지 않는다", "김경한 측정 · 선형 회귀")]
+for i, (head, big, sub, who) in enumerate(blocks):
+    x = L + i * (544 + 32)
+    rule(s, x, TOP, 544)
+    T(s, x, TOP + 16, 544, 40, head, size=26, bold=True)
+    T(s, x, TOP + 60, 544, 70, big, size=48, color=ACC, font=MONO)
+    T(s, x, TOP + 136, 544, 80, [sub, [(who, {"color": MUTED})]], size=24, color=INK2)
+T(s, L, 506, 800, 36, "정책이 보는 카메라 3대 (머리 · 왼손목 · 오른손목) — T3 시범의 집는 순간", size=24, color=MUTED)
+pic = s.shapes.add_picture(str(ASSETS / "cams_T3_grasp_demo_row.jpg"), E(L), E(550), width=E(800))
+pic.name = "정책 입력 카메라 3대"
+callout(s, 960, 550, 848, 282, name="진단 결론")
+T(s, 992, 550, 784, 282,
+  [[("이유 (추정)", {"bold": True, "color": ACC, "size": 28})],
+   "시범에서는 팔이 움직이기 시작하면 손 위치와 물체 위치의 상관이 1.00이다. 팔 자세만 봐도 목표가 보이므로 정책은 이 쉬운 단서를 배웠다.",
+   "첫 예측이 어긋나면 팔 자세가 틀린 목표를 가리키고, 재계획은 그것을 믿는다."],
+  size=26, anchor=MSO_ANCHOR.MIDDLE, gap=10)
+rect(s, L, 858, CW, 76, BAND, name="가설 띠")
+T(s, L + 24, 858, CW - 48, 76, [[("가설  ", {"bold": True, "color": ACC}),
+                                 ("놓친 뒤 복구를 가르치거나 (시범 쪽), 집는 순간에 영상을 쓰게 만들면 (학습 쪽) 파지 실패가 준다", {})]],
+  size=26, anchor=MSO_ANCHOR.MIDDLE)
+
+# ================================================================ 8 실험 설계
+s = new_slide("가설과 실험 설계",
+              "가설마다 한 요인만 바꾸고, 판정 규칙을 결과를 보기 전에 고정했다",
+              "docs/prereg.md · docs/log_1214.md (제출 모델 규칙 12/15 15:00)",
+              "[~40초] 과제 고정 조건은 맨 위 한 줄. 겨냥한 원인마다 조건 하나, 바꾼 것 하나. 위 네 줄은 시범(데이터) 쪽, 아래 네 줄은 학습 쪽. "
+              "판정은 기준 3회 평균 ± 표준편차와 비교하고, 예측과 지지 · 기각 조건은 결과 전에 적어 두었다.")
+rect(s, L, TOP, CW, 88, BAND, name="고정 조건")
+T(s, L + 24, TOP, CW - 48, 88,
+  ["모든 조건 고정 · smolvla_base 시작 · 시범 500개 (task당 50, 과제 상한 1,000 · task당 100) · 시범 seed 0~9999 · 학습 seed 1000",
+   "VRAM 16 GB 이하 · 공식 평가 스크립트 그대로 · 공개 seed 100000~100049 · task당 50회"],
+  size=24, color=INK2, anchor=MSO_ANCHOR.MIDDLE)
+cols = [(0, 400), (400, 420), (820, 676), (1496, 200)]
 rows = [("겨냥한 원인", "조건", "바꾼 것 하나", "담당"),
         ("놓친 뒤 복구가 없다", "G 다시 잡기 시범", "시범의 40%를 일부러 비켜 닫고 다시 잡게 녹화", "박형근"),
         ("놓친 걸 확인하지 않는다", "N 확인 구간", "닫은 뒤 들어 올려 확인하는 구간을 시범에 넣음", "박형근"),
         ("잡는 위치가 어긋난다", "R 잔차 RL · R′ 보정 궤적", "잡기 직전 손 위치를 RL 또는 참값으로 보정", "박형근"),
-        ("학습이 덜 됐다", "학습량 10만 step", "2.5만 → 10만 step (감소 구간도 맞춤)", "김경한"),
-        ("가중치 갱신이 반올림된다", "FP32", "학습 파라미터·옵티마이저 상태 BF16 → FP32", "오준성"),
+        ("학습이 덜 됐다", "학습량 10만 step", "2.5만 → 10만 step (학습률 감소 구간도 맞춤)", "김경한"),
+        ("가중치 갱신이 반올림된다", "FP32", "학습 파라미터 · 옵티마이저 상태 BF16 → FP32", "오준성"),
         ("잡는 순간 학습이 약하다", "W 잡는 순간 가중", "닫기 전후 표본의 손실 ×3 (10만 step)", "박형근"),
         ("영상을 쓰지 않는다", "P 잡을 자세 미리 맞히기", "다음 닫기 때 팔 자세를 맞히는 보조 과제 (10만 step)", "박형근")]
-tbl = s.shapes.add_table(len(rows), 4, Inches(0.6), Inches(2.0), Inches(12.15), Inches(4.6)).table
-for j, wdt in enumerate([3.0, 3.0, 4.75, 1.4]):
-    tbl.columns[j].width = Inches(wdt)
+y0, rh = TOP + 108, 62
 for i, r in enumerate(rows):
-    for j, v in enumerate(r):
-        cell = tbl.cell(i, j)
-        cell.text = v
-        p = cell.text_frame.paragraphs[0]
-        p.runs[0].font.name = FONT
-        p.runs[0].font.size = Pt(13 if i else 13)
-        p.runs[0].font.bold = (i == 0) or (j == 1)
-        p.runs[0].font.color.rgb = WHITE if i == 0 else (TEAL if (j == 1 and i >= 6) else INK)
-        cell.fill.solid()
-        cell.fill.fore_color.rgb = DARK if i == 0 else (TINT if i % 2 else WHITE)
-        cell.margin_left = cell.margin_right = Inches(0.12)
-        cell.vertical_anchor = MSO_ANCHOR.MIDDLE
-txt(s, 0.6, 6.65, 12.1, 0.35, "판정: 기준 3회 평균 ± 표준편차와 비교. 예측·지지/기각 조건은 docs/prereg.md 에 결과 전에 적음.",
-    size=12, color=MUTED)
-footer(s, 6)
+    y = y0 + i * rh
+    if i >= 6:
+        rect(s, L, y, CW, rh, BLUE_T)
+    for j, ((cx, cw), v) in enumerate(zip(cols, r)):
+        T(s, L + cx + 12, y, cw - 24, rh, v, size=24, anchor=MSO_ANCHOR.MIDDLE,
+          color=MUTED if i == 0 else (BLUE if (i >= 6 and j == 1) else INK), bold=(i > 0 and j == 1))
+    rect(s, L, y + rh - 1, CW, 1, BAR if i == 0 else LINE)
+T(s, L, y0 + 8 * rh + 14, CW, 40, [[("판정  ", {"bold": True}),
+                                    ("기준 3회 평균 ± 표준편차와 비교. 예측과 지지 · 기각 조건은 결과 전에 문서로 고정", {})]],
+  size=24, color=INK2)
 
-# ---------------------------------------------------------------- 7 시범 개입 결과
-s = new_slide()
-title(s, "시범을 바꾼 네 시도는 모두 기각됐다", "10 task 합계 / 500회 · 공식 평가 3회 평균 ± 표준편차 · 모두 2.5만 step")
-names = ["기준", "R′ 보정 궤적", "N 확인 구간", "G 다시 잡기"]
-vals = [B["mean"], C["R_scripted"]["mean"], C["N_check"]["mean"], C["G_regrasp_check"]["mean"]]
-sds = [B["sd"], C["R_scripted"]["sd"], C["N_check"]["sd"], C["G_regrasp_check"]["sd"]]
-cd = CategoryChartData()
-cd.categories = names
-cd.add_series("합계", vals)
-gf = s.shapes.add_chart(XL_CHART_TYPE.COLUMN_CLUSTERED, Inches(0.6), Inches(1.95), Inches(7.0), Inches(4.75), cd)
-gf.name = "시범 개입 합계 차트"
-ch = gf.chart
-style_chart(ch)
-ch.value_axis.minimum_scale = 0
-ch.value_axis.maximum_scale = 350
-ch.plots[0].gap_width = 80
-ser = ch.plots[0].series[0]
-color_points(ser, [GRAY, WOOD, WOOD, WOOD])
-labels(ser, fmt="0.0")
-verdicts = [("R 잔차 RL", "구현 단계 기각", "T3 들어 올림 8% → 2~8%. 스크립트 보정(29%)보다 못함"),
-            ("R′ 보정 궤적", f"기각 · {vals[1]:.1f} ± {sds[1]:.1f}", "T2·T10이 떨어짐. 보정 궤적이 시범 분포와 어긋남"),
-            ("N 확인 구간", f"기각 · {vals[2]:.1f} ± {sds[2]:.1f}", "놓친 뒤 행동이 기준과 같다"),
-            ("G 다시 잡기", f"기각 · {vals[3]:.1f} ± {sds[3]:.1f}", "다시 잡기는 배웠지만 첫 닫기가 더 빗나감")]
-for i, (nm, vd, why) in enumerate(verdicts):
-    y = 1.95 + i * 1.2
-    txt(s, 7.95, y, 4.8, 0.4, [[(nm + "  ", {"bold": True}), (vd, {"color": WOOD, "bold": True})]], size=15)
-    txt(s, 7.95, y + 0.42, 4.8, 0.7, why, size=13, color=MUTED)
-footer(s, 7)
+# ================================================================ 9 시범 개입 결과
+dem = [("R′ 보정 궤적", C["R_scripted"]), ("N 확인 구간", C["N_check"]), ("G 다시 잡기", C["G_regrasp_check"])]
+s = new_slide("결과 1 — 시범을 바꾼 네 시도는 모두 기각",
+              "어느 조건도 기준 281.3 ± 5.0을 넘지 못했다 — G는 193.0으로 오히려 떨어졌다",
+              "공식 평가 3회씩 (eval_exp_R_scripted · N_check · G_regrasp_check) · numbers.json · docs/log_1210.md",
+              "[~40초] 10 task 합계, 모두 2.5만 step, 공식 평가 3회 평균 ± 표준편차. R 잔차 RL은 구현 단계에서 기각. R′, N은 기준과 같거나 낮고, "
+              "G는 193으로 크게 떨어졌다. 기각된 결과도 그대로 보고한다. 왜 G가 떨어졌는지 다음 장.")
+T(s, L, TOP, 760, 36, "10 task 합계 / 500 · 공식 평가 3회 평균 ± 표준편차 · 모두 2.5만 step", size=24, color=MUTED)
+rows = [{"label": "기준", "value": B["mean"], "text": f"{B['mean']:.1f} ± {B['sd']:.1f}", "color": BAR, "bold": True}]
+for nm, c in dem:
+    rows.append({"label": nm, "value": c["mean"], "text": f"{c['mean']:.1f} ± {c['sd']:.1f}", "color": MUTED})
+y = hbars(s, L, TOP + 64, rows, label_w=200, max_w=330, vmax=300, bar_h=64, gap=30, value_w=230, size=26)
+callout(s, L, y + 56, 760, 170, name="시범 개입 요약")
+T(s, L + 32, y + 56, 704, 170, [[("데이터(시범)만 바꿔서는 파지 실패가 줄지 않았다", {"bold": True, "color": ACC, "size": 26})],
+                                "R 잔차 RL은 합계 평가 전에 기각 (T3 들어 올림 8% → 2~8%)"], size=24, color=INK2,
+  anchor=MSO_ANCHOR.MIDDLE, gap=8)
+verd = [("R 잔차 RL — 구현 단계 기각", "T3 들어 올림 8% → 2~8%. 스크립트 보정(29%)보다 못함"),
+        (f"R′ 보정 궤적 — 기각", "T2 · T10이 떨어졌다. 보정 궤적이 시범 분포와 어긋남"),
+        (f"N 확인 구간 — 기각", "놓친 뒤 행동이 기준과 같다"),
+        (f"G 다시 잡기 — 기각", "다시 잡기는 배웠지만 첫 닫기가 더 빗나감 → 다음 장")]
+for i, (hd, why) in enumerate(verd):
+    y = TOP + i * 168
+    rule(s, 960, y, 848, color=MUTED)
+    T(s, 960, y + 16, 848, 44, hd, size=28, bold=True, color=MUTED)
+    T(s, 960, y + 66, 848, 80, why, size=26, color=INK)
 
-# ---------------------------------------------------------------- 8 왜 시범으로는 안 됐나
-s = new_slide()
-title(s, "시범을 바꿔도 정책이 영상을 쓰지 않으면 소용없다",
-      "G(다시 잡기 시범)의 놓친 뒤 행동 · 기준 대비 (첫 닫기 기준, 3회 평균)")
-cd = CategoryChartData()
-cd.categories = ["놓친 뒤 다시 닫음", "첫 닫기에서 놓침"]
-cd.add_series("기준", [37, 38])
-cd.add_series("G 다시 잡기", [82, 64])
-gf = s.shapes.add_chart(XL_CHART_TYPE.BAR_CLUSTERED, Inches(0.6), Inches(1.95), Inches(6.6), Inches(3.4), cd)
-gf.name = "G 행동 변화 차트"
-ch = gf.chart
-style_chart(ch, legend=True)
-ch.category_axis.reverse_order = True
-ch.value_axis.visible = False
-ch.value_axis.has_major_gridlines = False
-ch.value_axis.maximum_scale = 100
-ch.plots[0].gap_width = 60
-ch.plots[0].overlap = -10
-for sr, col in zip(ch.plots[0].series, [GRAY, WOOD]):
-    sr.format.fill.solid()
-    sr.format.fill.fore_color.rgb = col
-    labels(sr, fmt='0"%"')
-txt(s, 0.6, 5.5, 6.6, 1.2, [[("다시 잡기는 배웠다(37 → 82%). ", {"bold": True}),
-                             ("그러나 첫 닫기가 더 많이 빗나갔다(38 → 64%). 합계는 281 → 193.", {})]], size=15)
-box(s, 7.6, 1.95, 5.15, 4.75, TINT, name="해석 카드")
-txt(s, 7.9, 2.2, 4.6, 4.3,
-    [[("왜 (추정)", {"bold": True, "size": 18})],
-     [("G 시범의 40%는 일부러 비켜 닫는다. 정책은 접근 중에 영상보다 팔 자세를 따르므로, "
-       "이번 접근이 '비켜 닫는 시범'인지 '제대로 닫는 시범'인지 구별할 단서가 없다.", {"space": 10})],
-     [("그래서 두 동작의 평균 쪽, 비켜 닫는 쪽으로 갔다.", {"space": 10})],
-     [("→ 데이터가 아니라 학습 쪽에서, 정책이 영상을 쓰게 만들어야 한다.", {"bold": True, "color": TEAL,
-                                                                  "space": 14})]], size=15)
-footer(s, 8)
+# ================================================================ 10 왜 시범으로는 안 됐나
+s = new_slide("왜 시범으로는 안 됐나 — G 모델의 행동",
+              "다시 닫기는 배웠다 (37 → 82%) · 그러나 첫 닫기가 더 빗나갔다 (38 → 64%)",
+              "G 평가 영상 (eval_exp_G_regrasp_check_r2, T3) 2배 확대 · 첫 닫기 전수 집계 (3회 평균) · tools/diag_grasp_recover.py",
+              "[~50초] 왼쪽 영상: G 모델이 두 번 놓치고 세 번째에 케첩을 잡는다 — 다시 잡기를 배웠다. 가운데 영상: 같은 모델이 기준 실패와 같은 "
+              "seed 100000에서 13번 닫지만 매번 케첩에서 11~15 cm 떨어진 곳이다. 오른쪽 숫자: 다시 닫는 비율은 37 → 82%로 올랐지만, 첫 닫기에서 "
+              "놓치는 비율이 38 → 64%로 늘어 합계는 281 → 193. 아래는 추정.")
+VW = 520
+for i, (mp4, hd, fact, at) in enumerate([
+        ("zoom_G_T3_regrasp_success_seed100025.mp4", "다시 잡아 성공 · seed 100025",
+         "두 번 놓치고(6 cm · 5 cm 옆) 세 번째에 잡아 들어 올렸다", 13.5),
+        ("zoom_G_T3_reclose_miss_seed100000.mp4", "다시 닫지만 계속 빗나감 · seed 100000",
+         "13번 닫았지만 매번 케첩에서 11~15 cm 떨어진 곳 (영상은 앞 18초)", 9.0)]):
+    x = L + i * (VW + 28)
+    h = movie(s, ASSETS / mp4, x, TOP, VW, f"G 모델 T3 영상 {i + 1}", at_sec=at)
+    T(s, x, TOP + h + 12, VW, 40, hd, size=24, bold=True)
+    T(s, x, TOP + h + 52, VW, 80, fact, size=24, color=INK2)
+bx = L + 2 * VW + 28 + 44
+bw = R - bx
+T(s, bx, TOP, bw, 36, "첫 닫기 기준 · 공식 평가 3회 평균", size=24, color=MUTED)
+T(s, bx, TOP + 50, bw, 36, "놓친 뒤 다시 닫음", size=24, bold=True)
+hbars(s, bx, TOP + 92, [{"label": "기준", "value": 37, "text": "37%", "color": BAR},
+                        {"label": "G", "value": 82, "text": "82%", "color": SLATE, "bold": True}],
+      label_w=70, max_w=320, vmax=100, bar_h=40, gap=10, value_w=110)
+T(s, bx, TOP + 212, bw, 36, "첫 닫기에서 놓침", size=24, bold=True)
+hbars(s, bx, TOP + 254, [{"label": "기준", "value": 38, "text": "38%", "color": BAR},
+                         {"label": "G", "value": 64, "text": "64%", "color": ACC, "bold": True, "vcolor": ACC}],
+      label_w=70, max_w=320, vmax=100, bar_h=40, gap=10, value_w=110)
+T(s, bx, TOP + 366, bw, 40, [[("합계 281.3 → 193.0", {"font": MONO, "color": ACC, "bold": True})]], size=26)
+callout(s, L, 716, CW, 214, name="G 해석")
+T(s, L + 32, 716, CW - 64, 214,
+  [[("왜 (추정)", {"bold": True, "color": ACC, "size": 26})],
+   "G 시범의 40%는 일부러 비켜 닫는다. 정책은 접근 중에 영상보다 팔 자세를 따르므로, 이번 접근이 '비켜 닫는 시범'인지 '제대로 닫는 시범'인지 "
+   "구별할 단서가 없다. 그래서 두 동작이 섞여 비켜 닫는 쪽으로 갔다.",
+   [("→ 데이터가 아니라 학습 쪽에서, 정책이 집는 순간에 영상을 쓰게 만들어야 한다", {"bold": True, "color": ACC})]],
+  size=24, anchor=MSO_ANCHOR.MIDDLE, gap=8)
 
-# ---------------------------------------------------------------- 9 학습 쪽 개입
-s = new_slide()
-title(s, "학습 쪽 개입: 더 오래, 더 정밀하게, 잡는 순간에 집중",
-      "시범 500개는 기준과 같다 · 학습 방식만 바꿈")
-methods = [("학습량 10만 step", "김경한", "2.5만 → 5만 → 10만 step. 학습률 감소 구간도 전체 step에 맞춤.", "25k 303 → 50k 339 → 100k 402 (경한 PC)"),
-           ("FP32 정밀도", "오준성", "학습 파라미터 99.9M과 AdamW 상태를 FP32로. 작은 갱신이 BF16 반올림으로 사라지는 것을 막음.", "2.5만 step 321 / 500 (준성 PC)"),
-           ("W 잡는 순간 가중", "박형근", "앞으로 50 step 안에 그리퍼가 닫히거나 닫힌 지 10 step 안인 표본(21.8%)의 손실 ×3.", "10만 step · 결과 10장"),
-           ("P 잡을 자세 미리 맞히기", "박형근", "행동 전문가 출력에서 '다음 닫기 때 팔 관절 − 지금 팔 관절'을 맞히는 작은 머리(18만 파라미터), 손실 ×0.1. 물체 위치가 무작위라 팔 자세만으로는 답이 없다 → 영상을 쓰게 함. 평가 때는 머리를 버린다.", "10만 step · 결과 10장")]
-for i, (nm, who, how, res) in enumerate(methods):
-    x = 0.6 + (i % 2) * 6.15
-    y = 1.95 + (i // 2) * 2.45
-    ours = i >= 2
-    box(s, x, y, 6.0, 2.3, TEAL_T if ours else TINT, name=f"방법 카드 {i + 1}")
-    txt(s, x + 0.3, y + 0.2, 5.4, 0.45, [[(nm, {"bold": True, "color": TEAL if ours else INK}),
-                                         ("   " + who, {"size": 13, "color": MUTED})]], size=18)
-    txt(s, x + 0.3, y + 0.7, 5.4, 1.1, how, size=13 if i == 3 else 14)
-    txt(s, x + 0.3, y + 1.85, 5.4, 0.35, res, size=13, bold=True, color=WOOD)
-footer(s, 9)
+# ================================================================ 11 학습 쪽 개입
+s = new_slide("학습 쪽 개입 — 시범 500개는 그대로, 학습 방식만",
+              "더 오래 · 더 정밀하게 · 잡는 순간에 집중 · 영상을 쓰게",
+              "tools/train_variants.py (W · P) · 김경한 보고서 12/14 · 오준성 평가 결과 12/15",
+              "[~50초] 네 가지 모두 시범은 기준과 같은 500개. 경한: 학습량 10만 step. 준성: FP32 — 작은 갱신이 BF16 반올림으로 사라지는 것을 막음. "
+              "W: 그리퍼가 닫히기 전후 표본(21.8%)의 손실을 3배. P: 다음 닫기 때의 팔 자세를 미리 맞히는 보조 과제 — 물체 위치가 무작위라 "
+              "팔 자세만으로는 답이 없어서 영상을 써야 한다. 평가 때는 보조 머리를 버린다.")
+methods = [("학습량 10만 step", "김경한", INK,
+            "2.5만 → 5만 → 10만 step. 학습률 감소 구간도 전체 step에 맞췄다.",
+            "303 → 339 → 402 / 500 (경한 PC)"),
+           ("FP32 정밀도", "오준성", INK,
+            "학습 파라미터 9,990만 개와 AdamW 상태를 FP32로. 작은 갱신이 BF16 반올림으로 사라지는 것을 막는다.",
+            "2.5만 step 321 / 500 (준성 PC)"),
+           ("W 잡는 순간 가중", "박형근", BLUE,
+            "앞으로 50 step 안에 그리퍼가 닫히거나 닫힌 지 10 step 안인 표본(전체의 21.8%)의 손실 ×3.",
+            "10만 step · 결과는 다음 장"),
+           ("P 잡을 자세 미리 맞히기", "박형근", BLUE,
+            "'다음 닫기 때 팔 관절 − 지금 팔 관절'을 맞히는 작은 머리(18만 파라미터), 손실 ×0.1. 물체 위치가 무작위라 팔 자세만으로는 "
+            "답이 없다 → 영상을 쓰게 한다. 평가 때는 머리를 버린다.",
+            "10만 step · 결과는 다음 장")]
+for i, (nm, who, col, how, res) in enumerate(methods):
+    x = L + (i % 2) * (832 + 32)
+    y = TOP + (i // 2) * 336
+    rule(s, x, y, 832, color=col)
+    T(s, x, y + 16, 832, 44, [[(nm, {"bold": True, "color": col, "size": 30}), ("    " + who, {"color": MUTED})]], size=24)
+    T(s, x, y + 72, 832, 170, how, size=26, color=INK)
+    T(s, x, y + 250, 832, 40, res, size=26, color=ACC, font=MONO)
 
-
-# ---------------------------------------------------------------- 10 결과 종합
-def total(r):
-    return None if not r else r["total"]
-
-
-s = new_slide()
-title(s, "결과: 학습 쪽 개입이 모두 기준을 넘었다" if W_RES else "결과: 학습 쪽 개입은 기준을 넘는다 (W·P 평가 중)",
-      "10 task 합계 / 500회 · 기준은 3회 평균, 나머지는 1회 · 머신이 다른 값은 괄호로 표시")
-cats = ["기준 25k", "FP32 25k\n(준성 PC)", "10만 step\n(경한 PC)", "W 10만", "P 10만"]
-vals = [B["mean"], C["Junsung_FP32_25k"]["runs"][0], C["Kyunghan_100k"]["runs"][0], total(W_RES), total(P_RES)]
-cd = CategoryChartData()
-cd.categories = cats
-cd.add_series("합계", [v if v is not None else 0 for v in vals])
-gf = s.shapes.add_chart(XL_CHART_TYPE.COLUMN_CLUSTERED, Inches(0.6), Inches(1.95), Inches(8.2), Inches(4.75), cd)
-gf.name = "결과 합계 차트"
-ch = gf.chart
-style_chart(ch)
-ch.value_axis.minimum_scale = 0
-ch.value_axis.maximum_scale = 500
-ch.value_axis.major_unit = 100
-ch.plots[0].gap_width = 70
-ser = ch.plots[0].series[0]
-color_points(ser, [GRAY, GRAY, GRAY, TEAL, TEAL])
-labels(ser, fmt="0")
-if W_RES is None:
-    for k in (3, 4):
-        x = 0.6 + 8.2 * (0.16 + 0.168 * k)
-        box(s, x - 0.55, 4.2, 1.55, 1.0, WOOD_T, line=WOOD, name=f"평가 중 표시 {k}")
-        txt(s, x - 0.5, 4.25, 1.45, 0.9, "평가 중\n저녁 결과", size=12, bold=True, color=WOOD,
-            align=PP_ALIGN.CENTER, anchor=MSO_ANCHOR.MIDDLE)
-box(s, 9.15, 1.95, 3.6, 4.75, TINT, name="결과 요약 카드")
-if W_RES:
-    fin = W_RES if FINAL == "W" else P_RES
-    stat(s, 9.45, 2.2, 3.1, f"{fin['total']} / 500", f"최종 모델 {FINAL} (dell05 공식 1회차)", color=TEAL, big_size=34)
-    txt(s, 9.45, 3.75, 3.05, 2.8, RES.get("summary_lines", []), size=13)
+# ================================================================ 12 결과 종합
+done = FIN is not None
+s = new_slide("결과 2 — 학습 쪽 개입은 기준을 넘었다",
+              (f"최종 모델 {FINAL} {FIN['total']} / 500 — 기준 281.3 ± 5.0에서 +{FIN['total'] - B['mean']:.0f}회" if done
+               else "FP32 321 · 10만 step 402 — W · P는 dell05에서 공식 평가 중"),
+              "numbers.json · 오준성 평가 12/15 · 김경한 보고서 12/14 · dell05 공식 평가 (eval_*_100k_b)",
+              "[~45초] 10 task 합계. 기준은 3회 평균, 나머지는 1회. FP32는 준성 PC, 10만 step은 경한 PC에서 쟀다(같은 기준 모델이 PC에 따라 281~303). "
+              "W · P는 dell05에서 공식 스크립트로 평가. 최종 모델은 결과를 보기 전에 정한 규칙(W · P 중 dell05 1회차 합계가 높은 쪽)으로 골랐다.")
+T(s, L, TOP, 1000, 36, "10 task 합계 / 500 · 기준은 3회 평균 ± 표준편차, 나머지는 평가 1회", size=24, color=MUTED)
+rows = [{"label": "기준 2.5만 step", "value": B["mean"], "text": f"{B['mean']:.1f} ± {B['sd']:.1f}", "color": BAR},
+        {"label": "FP32 2.5만 (준성 PC)", "value": JS["runs"][0], "text": str(JS["runs"][0]), "color": BAR2},
+        {"label": "10만 step (경한 PC)", "value": KH["runs"][0], "text": str(KH["runs"][0]), "color": BAR2}]
+for k, nm, r in (("W", "W 잡는 순간 가중 10만", W_RES), ("P", "P 자세 미리 맞히기 10만", P_RES)):
+    if r:
+        fin = done and FINAL == k
+        rows.append({"label": nm, "value": r["total"], "text": str(r["total"]) + ("  ← 최종" if fin else ""),
+                     "color": BLUE, "bold": fin, "vcolor": BLUE})
+    else:
+        rows.append({"label": nm, "pending": True, "text": "dell05 평가 중"})
+y = hbars(s, L, TOP + 64, rows, label_w=340, max_w=440, vmax=500, bar_h=68, gap=32, value_w=260, size=26)
+T(s, L, y + 44, 1050, 80, "괄호 = 다른 PC에서 잰 값 (같은 기준 모델이 PC에 따라 281~303). W · P는 dell05 (RTX 3090), 공식 스크립트",
+  size=24, color=MUTED)
+if done:
+    callout(s, 1200, TOP, 608, 220, name="최종 모델", color=BLUE, tint=BLUE_T)
+    T(s, 1232, TOP + 14, 560, 96, f"{FIN['total']} / 500", size=72, color=BLUE, font=MONO, anchor=MSO_ANCHOR.MIDDLE)
+    T(s, 1232, TOP + 118, 560, 90, [[(f"최종 모델 = {FIN_NAME}", {"bold": True, "size": 26})],
+                                     "dell05 공식 평가 1회차"], size=24, color=INK2, gap=4)
+    lines = RES.get("summary_lines") or []
+    if lines:
+        ch_ = min(426, 56 + 76 * len(lines))  # 줄 수에 맞춘 카드 높이 (한 줄이 두 줄로 넘어가도 들어가게)
+        card(s, 1200, TOP + 244, 608, ch_, name="결과 요약")
+        T(s, 1232, TOP + 244, 544, ch_, lines, size=24, anchor=MSO_ANCHOR.MIDDLE, gap=10)
 else:
-    txt(s, 9.45, 2.2, 3.05, 4.3,
-        [[("중간값 (Spark, task당 8~27회)", {"bold": True})],
-         [("W 83% · P 82%", {"size": 22, "bold": True, "color": TEAL, "space": 6})],
-         [("같은 seed의 기준 64%", {"space": 4})],
-         [("최종 모델 규칙 (결과 전 고정): W·P 중 dell05 1회차 합계가 높은 쪽", {"space": 16, "color": MUTED,
-                                                                         "size": 12})]], size=14)
-footer(s, 10)
+    callout(s, 1200, TOP, 608, 250, name="중간값", color=AMBER, tint=AMBER_T)
+    T(s, 1232, TOP, 544, 250,
+      [[("중간값 (공식 수치 아님)", {"bold": True, "color": AMBER, "size": 26})],
+       [("W 83% · P 82%", {"font": MONO, "size": 44, "color": INK})],
+       "Spark에서 먼저 끝난 회차 (task당 8~27회). 같은 seed의 기준은 64%"], size=24, color=INK2,
+      anchor=MSO_ANCHOR.MIDDLE, gap=6)
+    card(s, 1200, TOP + 274, 608, 250, name="제출 규칙")
+    T(s, 1232, TOP + 274, 544, 250,
+      [[("최종 모델 규칙 (결과 전에 고정)", {"bold": True, "size": 26})],
+       "W · P 중 dell05 공식 평가 1회차 합계가 높은 쪽. 같으면 W",
+       [("평가가 끝나면 이 장의 막대와 다음 두 장을 채운다", {"color": AMBER})]], size=24, anchor=MSO_ANCHOR.MIDDLE, gap=8)
 
-# ---------------------------------------------------------------- 11 task별 · 실패 단계
-s = new_slide()
-title(s, "어디가 나아졌나: task별 성공과 실패 단계", "task별 성공 수 / 50 · 기준 3회 평균 대비")
-series = [("기준 25k", [B["per_task_mean"][t] for t in TASKS], GRAY),
-          ("FP32 25k (준성 PC)", [C["Junsung_FP32_25k"]["per_task"][t] for t in TASKS], RGBColor(0xC8, 0xCE, 0xD3))]
-if W_RES:
-    fin = W_RES if FINAL == "W" else P_RES
-    series.append((f"최종 {FINAL} 10만", [fin["per_task"][t] for t in TASKS], TEAL))
+# ================================================================ 13 task별 · 실패 단계 변화
+s = new_slide("어디가 나아졌나 — task별 성공과 실패 단계",
+              ("낮았던 task가 오르고, 파지 실패가 "
+               f"{st['grasp']:.0f} → {stage_of(FIN['stages'], 'grasp')}회로 줄었다" if done
+               else "FP32는 파지 103 → 90 · 배치·조작 76 → 46 — 최종 모델 값은 평가가 끝나면 채운다"),
+              "numbers.json · failure_analysis.json · 오준성 평가 12/15 · 김경한 보고서 12/14",
+              "[~45초] 왼쪽: task별 성공 수. 기준에서 낮았던 T3 · T7 · T10이 어떻게 변했는지 본다. 오른쪽: 실패 단계가 어떻게 변했는지 — "
+              "진단에서 표적으로 삼은 파지 단계가 줄었는지가 핵심이다. 경한 10만 step 모델은 단계별 값이 없어 합계만 있다.")
+series = [("기준 2.5만", [B["per_task_mean"][t] for t in TASKS], BAR),
+          ("FP32 (준성 PC)", [JS["per_task"][t] for t in TASKS], BAR2),
+          ("10만 step (경한 PC)", [KH["per_task"][t] for t in TASKS], INK2)]
+if done:
+    series.append((f"최종 {FINAL} 10만", [FIN["per_task"][t] for t in TASKS], BLUE))
+T(s, L, TOP, 1040, 36, "task별 성공 수 / 50 · 기준은 3회 평균", size=24, color=MUTED)
 cd = CategoryChartData()
 cd.categories = TASKS
 for nm, v, _ in series:
     cd.add_series(nm, v)
-gf = s.shapes.add_chart(XL_CHART_TYPE.COLUMN_CLUSTERED, Inches(0.6), Inches(1.95), Inches(8.2), Inches(4.75), cd)
+gf = s.shapes.add_chart(XL_CHART_TYPE.COLUMN_CLUSTERED, E(L), E(TOP + 40), E(1040), E(620), cd)
 gf.name = "task별 비교 차트"
 ch = gf.chart
 style_chart(ch, legend=True)
-ch.value_axis.minimum_scale = 0
-ch.value_axis.maximum_scale = 50
-ch.value_axis.major_unit = 10
-ch.plots[0].gap_width = 60
+ch.value_axis.minimum_scale, ch.value_axis.maximum_scale, ch.value_axis.major_unit = 0, 50, 10
+ch.plots[0].gap_width = 50
+ch.plots[0].overlap = -5
 for sr, (_, _, col) in zip(ch.plots[0].series, series):
     sr.format.fill.solid()
     sr.format.fill.fore_color.rgb = col
-box(s, 9.15, 1.95, 3.6, 4.75, TINT, name="실패 단계 카드")
-stg_rows = [("", "파지", "배치·조작"), ("기준", f"{st['grasp']:.0f}", f"{st['place_manipulate']:.0f}"),
-            ("FP32", "90", "46")]
-if W_RES:
-    fs = fin["stages"]
-    stg_rows.append((f"최종 {FINAL}", str(fs["grasp"]), str(fs["place_manipulate"])))
-txt(s, 9.45, 2.2, 3.0, 0.4, "실패 단계 (회)", size=15, bold=True)
-for i, (a, b_, c_) in enumerate(stg_rows):
-    y = 2.75 + i * 0.5
-    bold = i == 0
-    txt(s, 9.45, y, 1.3, 0.4, a, size=14, bold=True)
-    txt(s, 10.75, y, 0.8, 0.4, b_, size=14, bold=bold, align=PP_ALIGN.RIGHT,
-        color=TEAL if (W_RES and i == len(stg_rows) - 1) else INK)
-    txt(s, 11.65, y, 0.9, 0.4, c_, size=14, bold=bold, align=PP_ALIGN.RIGHT,
-        color=TEAL if (W_RES and i == len(stg_rows) - 1) else INK)
-if not W_RES:
-    txt(s, 9.45, 4.4, 3.0, 1.0, "최종 모델의 task별 값과 실패 단계는 dell05 평가가 끝나면 채운다", size=13, color=WOOD)
-footer(s, 11)
-
-# ---------------------------------------------------------------- 12 영상: 같은 seed 실패 → 성공
-s = new_slide()
-title(s, "같은 장면, 기준은 놓치고 최종 모델은 잡는다", "T3 (케첩 → 바구니) · 공개 seed 100000")
-movie(s, ASSETS / "T3_failure_seed100000.mp4", 0.6, 1.95, 5.95, "기준 T3 실패")
-txt(s, 0.6, 1.55 + 0.05, 5.95, 0.35, "기준 25k · 실패", size=14, bold=True, color=MUTED)
-succ = RES.get("success_video")
-if succ and Path(succ).exists():
-    movie(s, Path(succ), 6.8, 1.95, 5.95, "최종 모델 T3 성공")
-    txt(s, 6.8, 1.6, 5.95, 0.35, f"최종 {FINAL} 10만 · 성공", size=14, bold=True, color=TEAL)
+tx, tw = 1200, 608
+T(s, tx, TOP, tw, 36, "실패 단계 변화 (회) · 기준은 3회 평균", size=24, color=MUTED)
+heads = ["", "기준", "FP32", f"최종 {FINAL}" if done else "최종"]
+cxs = [0, 200, 336, 472]
+for j, hd in enumerate(heads):
+    T(s, tx + cxs[j], TOP + 50, 136 if j else 200, 44, hd, size=24, color=BLUE if j == 3 else MUTED, bold=(j == 3),
+      align=PP_ALIGN.RIGHT if j else PP_ALIGN.LEFT, anchor=MSO_ANCHOR.MIDDLE)
+rect(s, tx, TOP + 96, tw, 1, BAR)
+for i, (k, nm) in enumerate(STAGES):
+    y = TOP + 98 + i * 62
+    hot = k == "grasp"
+    if hot:
+        rect(s, tx, y, tw, 61, ACC_T)
+    T(s, tx + 12, y, 188, 61, nm, size=24, bold=hot, color=ACC if hot else INK, anchor=MSO_ANCHOR.MIDDLE)
+    vals = [f"{st[k]:.0f}", str(JS["failure_stages"][k]), str(stage_of(FIN["stages"], k)) if done else "—"]
+    for j, v in enumerate(vals):
+        T(s, tx + cxs[j + 1], y, 124, 61, v, size=26, font=MONO, bold=hot or (j == 2 and done),
+          color=(BLUE if done else AMBER) if j == 2 else (ACC if hot else INK), align=PP_ALIGN.RIGHT,
+          anchor=MSO_ANCHOR.MIDDLE)
+    rect(s, tx, y + 61, tw, 1, LINE)
+yy = TOP + 98 + 5 * 62 + 24
+if done:
+    callout(s, tx, yy, tw, 210, name="단계 변화 요약", color=BLUE, tint=BLUE_T)
+    T(s, tx + 32, yy, tw - 64, 210,
+      [[(f"파지 실패 {st['grasp']:.0f} → {stage_of(FIN['stages'], 'grasp')}회", {"bold": True, "color": BLUE, "size": 30})],
+       f"배치·조작 {st['place_manipulate']:.0f} → {stage_of(FIN['stages'], 'place_manipulate')}회. 진단에서 표적으로 삼은 "
+       "'잡는 순간'의 실패가 얼마나 줄었는지가 핵심"], size=24, color=INK2, anchor=MSO_ANCHOR.MIDDLE, gap=8)
 else:
-    box(s, 6.8, 1.95, 5.95, 3.35, TINT, name="성공 영상 자리")
-    txt(s, 6.8, 1.95, 5.95, 3.35, "최종 모델 성공 영상\n(dell05 평가 영상, 저녁에 넣음)", size=16, color=WOOD,
-        align=PP_ALIGN.CENTER, anchor=MSO_ANCHOR.MIDDLE)
-footer(s, 12)
+    callout(s, tx, yy, tw, 210, name="단계 변화 대기", color=AMBER, tint=AMBER_T)
+    T(s, tx + 32, yy, tw - 64, 210,
+      [[("최종 모델 열은 평가 중", {"bold": True, "color": AMBER, "size": 26})],
+       "dell05 공식 평가가 끝나면 최종 모델의 task별 막대와 실패 단계를 채운다. 10만 step (경한) 모델은 합계와 task별 값만 있다"],
+      size=24, color=INK2, anchor=MSO_ANCHOR.MIDDLE, gap=8)
 
-# ---------------------------------------------------------------- 13 결론과 한계
-s = new_slide(dark=True)
-title(s, "결론과 한계", dark=True)
-conc = RES.get("conclusion", ["실패의 중심은 잡는 순간이고, 원인은 정책이 영상보다 팔 자세를 따르는 데 있다 (진단 3개).",
-                              "시범을 바꾸는 네 시도는 모두 기각됐다. 정책이 영상을 쓰지 않으면 시범의 차이를 구별하지 못한다.",
-                              "학습 쪽 개입(학습량·정밀도·잡는 순간 가중·잡을 자세 미리 맞히기)은 모두 기준을 넘었다. "
-                              "W·P의 최종 판정은 dell05 결과로 채운다."])
-txt(s, 0.6, 1.5, 7.3, 5.2, [[("결론", {"bold": True, "size": 18, "color": RGBColor(0xE6, 0xC2, 0x9A)})]] +
-    [[("· " + c, {"space": 12})] for c in conc], size=16, color=WHITE)
-lim = ["W·P·FP32·10만 step은 평가 1회, 학습 seed 하나다. 같은 모델 재평가 차이가 task당 최대 5회다.",
-       "FP32와 10만 step 값은 다른 PC에서 쟀다 (같은 기준 모델이 PC에 따라 281~303).",
-       "W·P는 10만 step이라 학습량 효과와 방법 효과가 섞여 있다. 같은 10만 step 기준과의 같은 머신 비교가 남았다.",
-       "W+P 동시 적용은 학습 중이다 (발표 뒤 결과)."]
-txt(s, 8.3, 1.5, 4.45, 5.2, [[("한계", {"bold": True, "size": 18, "color": RGBColor(0xE6, 0xC2, 0x9A)})]] +
-    [[("· " + c, {"space": 10})] for c in lim], size=13, color=RGBColor(0xC8, 0xD0, 0xD7))
-footer(s, 13, dark=True)
+# ================================================================ 14 같은 seed 실패 → 성공 영상
+succ = RES.get("success_video")
+succ_ok = bool(succ) and Path(succ).exists()
+s = new_slide("같은 장면 — 기준은 놓치고, 최종 모델은 잡는다",
+              "T3 케첩 → 바구니 · 공개 seed 100000 · 같은 물체 배치에서 시작",
+              "기준 평가 영상 (eval_smolvla_t1_t10/T3) · 최종 모델 dell05 공식 평가 영상",
+              "[~40초] 같은 seed, 같은 물체 배치. 왼쪽 기준 모델은 케첩 옆에서 닫고 빈손으로 진행한다. 오른쪽 최종 모델은 같은 장면에서 "
+              "케첩을 잡아 바구니에 넣는다. 두 영상 모두 공식 평가 때 자동 저장된 원본이다.")
+VW = 800
+T(s, L, TOP, VW, 40, [[("기준 2.5만 step", {"bold": True}), ("   실패", {"bold": True, "color": ACC})]], size=26)
+h = movie(s, ASSETS / "T3_failure_seed100000.mp4", L, TOP + 50, VW, "기준 T3 실패 영상 (원본)", at_sec=4.0)
+T(s, L, TOP + 50 + h + 14, VW, 80, "케첩 옆에서 닫은 뒤 빈손으로 바구니까지 가서 놓는다 (50.7초)", size=24, color=INK2)
+x2 = R - VW
+if succ_ok:
+    T(s, x2, TOP, VW, 40, [[(f"최종 {FINAL} 10만 step", {"bold": True}), ("   성공", {"bold": True, "color": BLUE})]], size=26)
+    movie(s, Path(succ), x2, TOP + 50, VW, "최종 모델 T3 성공 영상", at_sec=RES.get("success_video_poster_sec", 6.0))
+    T(s, x2, TOP + 50 + h + 14, VW, 80, RES.get("success_video_caption", "같은 장면에서 케첩을 잡아 바구니에 넣는다"),
+      size=24, color=INK2)
+else:
+    T(s, x2, TOP, VW, 40, [[("최종 모델 10만 step", {"bold": True}), ("   평가 중", {"bold": True, "color": AMBER})]], size=26)
+    ph = rect(s, x2, TOP + 50, VW, h, AMBER_T, line=AMBER, name="성공 영상 자리")
+    ph.line.dash_style = 4
+    T(s, x2, TOP + 50, VW, h, ["최종 모델의 같은 seed 영상", [("dell05 공식 평가가 끝나면 넣는다", {"size": 24, "bold": False})]],
+      size=30, bold=True, color=AMBER, align=PP_ALIGN.CENTER, anchor=MSO_ANCHOR.MIDDLE, gap=8)
+    T(s, x2, TOP + 50 + h + 14, VW, 80, "평가 영상은 공식 스크립트가 seed별로 자동 저장한다", size=24, color=MUTED)
+callout(s, L, 846, CW, 88, name="같은 seed 설명")
+T(s, L + 32, 846, CW - 64, 88, [[("같은 seed = 같은 물체 배치. ", {"bold": True, "color": ACC}),
+                                 ("두 영상은 공식 평가가 저장한 원본 그대로다 (자르거나 확대하지 않음)", {})]],
+  size=26, anchor=MSO_ANCHOR.MIDDLE)
+
+# ================================================================ 15 결론과 한계
+conc = RES.get("conclusion")
+s = new_slide("결론과 한계",
+              "실패의 중심은 잡는 순간 — 시범이 아니라 학습 방식을 바꿔야 줄었다",
+              "docs/log_1214.md · docs/prereg.md · numbers.json",
+              "[~45초] 결론 세 가지: 진단(잡는 순간, 영상보다 팔 자세), 기각(시범 쪽 네 시도), 효과(학습 쪽 개입). 한계: 평가 1회 · 학습 seed 하나, "
+              "PC 차이, 10만 step에서 학습량 효과와 방법 효과가 섞임, W+P는 아직 학습 중. 기각된 결과와 한계를 그대로 보고한다.")
+LW = 920
+blocks = [("실패의 중심은 물체를 잡는 순간이다",
+           f"실패의 {100 * st['grasp'] / tot_fail:.0f}%가 파지. 첫 닫기의 38%가 빗나가고, 그 뒤 성공은 3%. "
+           "정책은 영상보다 팔 자세를 따른다", True),
+          ("시범을 바꾼 네 시도는 모두 기각",
+           "R · R′ · N · G 모두 기준 281.3 ± 5.0을 넘지 못했다. G는 다시 잡기를 배웠지만 첫 닫기가 더 빗나가 193.0", False),
+          ("학습 쪽 개입은 기준을 넘었다",
+           (f"FP32 321 · 10만 step 402 · 최종 {FINAL} {FIN['total']} / 500. 파지 실패 {st['grasp']:.0f} → "
+            f"{stage_of(FIN['stages'], 'grasp')}회" if done
+            else "FP32 321 · 10만 step 402 / 500. W · P의 최종 판정은 dell05 공식 평가로 채운다"), False),
+          ("제출 모델은 결과 전에 정한 규칙으로",
+           (f"W · P 중 dell05 1회차 합계가 높은 쪽 = {FIN_NAME}" if done
+            else "W · P 중 dell05 공식 평가 1회차 합계가 높은 쪽. 같으면 W"), False)]
+if conc:  # results_final.json 이 결론 문장을 주면 본문만 바꾼다
+    for i, c in enumerate(conc[:len(blocks)]):
+        blocks[i] = (blocks[i][0], c, blocks[i][2])
+y = TOP
+for hd, body, hot in blocks:
+    hgt = 150
+    if hot:
+        callout(s, L, y, LW, hgt)
+    else:
+        card(s, L, y, LW, hgt)
+    T(s, L + 28, y, LW - 56, hgt, [[(hd, {"bold": True, "size": 26, "color": ACC if hot else INK})], body], size=24,
+      anchor=MSO_ANCHOR.MIDDLE, gap=4)
+    y += hgt + 14
+RX = L + LW + 48
+RW = R - RX
+T(s, RX, TOP, RW, 40, "한계", size=26, bold=True, color=MUTED)
+lims = [("평가 1회 · 학습 seed 하나", "W · P · FP32 · 10만 step 모두. 같은 모델도 다시 평가하면 task마다 최대 5회 다르다"),
+        ("PC가 다르다", "FP32는 준성 PC, 10만 step은 경한 PC에서 쟀다. 같은 기준 모델이 PC에 따라 281~303"),
+        ("학습량과 방법이 섞여 있다", "W · P는 10만 step이다. 같은 머신의 10만 step 기준과 비교가 남았다"),
+        ("남은 일", "W + P 동시 적용은 학습 중 (발표 뒤 결과). 배치·조작 실패는 표적으로 삼지 않았다")]
+y = TOP + 52
+for hd, body in lims:
+    rect(s, RX, y, RW, 1, LINE)
+    T(s, RX, y + 12, RW, 130, [[(hd + " — ", {"bold": True}), (body, {})]], size=24)
+    y += 146
+
+# ---------------------------------------------------------------- 쪽 번호 (표지 제외, 템플릿과 같은 "NN / TT")
+total = len(PAGES) + 1
+for i, sl in enumerate(PAGES, start=2):
+    T(sl, 1608, 988, 200, 36, f"{i:02d} / {total:02d}", size=24, color=FAINT, font=MONO, align=PP_ALIGN.RIGHT,
+      name="쪽 번호")
 
 prs.core_properties.title = "12조 RB-Y1 SmolVLA 성공률 향상 연구"
 prs.core_properties.author = "12조"
 OUT.parent.mkdir(parents=True, exist_ok=True)
 prs.save(OUT)
-print("saved", OUT)
+print("saved", OUT, f"{OUT.stat().st_size / 1e6:.1f}MB", total, "장")
