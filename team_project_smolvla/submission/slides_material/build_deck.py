@@ -347,7 +347,7 @@ def rule(slide, x, y, w, color=INK, weight=3):
     rect(slide, x, y, w, weight, color)
 
 
-SECTIONS = [("01", "기준과 진단", "기준 모델이 어디서, 왜 실패하는가"),
+SECTIONS = [("01", "Baseline과 실패 분석", "Baseline이 어디서, 왜 실패하는가"),
             ("02", "가설과 설계", "가설마다 한 요인만 바꾸는 실험"),
             ("03", "결과 1 · 시범 개입", "시범을 바꾼 네 시도와 그 이유"),
             ("04", "결과 2 · 학습 개입", "W · P · FP32 · 10만 step과 최종 결과"),
@@ -591,10 +591,10 @@ _bg(s, COVER)
 card(s, 128, 112, 1664, 856, name="표지 카드")
 T(s, 224, 214, 1472, 40, "ROBOTICS SIMULATION · 팀 프로젝트 · 팀 12", size=24, color=ACC, name="표지 머리글")
 T(s, 224, 268, 1472, 116, "RB-Y1 SmolVLA 성공률 향상 연구", size=80, bold=True, font=SERIF, name="발표 제목")
-T(s, 224, 400, 1472, 120, ["기준 모델이 어디서, 왜 물체를 놓치는지 진단하고", "시범 쪽 · 학습 쪽 개입을 한 요인씩 검증했다"],
+T(s, 224, 400, 1472, 120, ["Baseline이 어디서, 왜 물체를 놓치는지 분석하고", "시범 쪽 · 학습 쪽 개입을 한 요인씩 검증했다"],
   size=38, bold=True, color=ACC, font=SERIF, name="표지 부제")
-roles = [("김경한", ["학습량 확장 (2.5만 → 10만 step)", "재계획 · 팔 자세 입력 진단", "팔 자세 잡음 실험"]),
-         ("박형근", ["팀 리드 · 실패 단계 진단", "시범 개입 실험 · 학습 개입 (W · P)", "평가 환경"]),
+roles = [("김경한", ["학습량 확장 (2.5만 → 10만 step)", "재계획 · 팔 자세 입력 분석", "팔 자세 잡음 실험"]),
+         ("박형근", ["팀 리드 · 실패 단계 분석", "시범 개입 실험 · 학습 개입 (W · P)", "평가 환경"]),
          ("오준성", ["학습 정밀도 (FP32) 실험", "전체 평가와 실패 원인 집계"])]
 for i, (nm, rl) in enumerate(roles):
     x = 224 + i * (469 + 32)
@@ -605,25 +605,25 @@ for i, (k, v) in enumerate([("팀 12", "로보틱스 시뮬레이션"), ("발표
                             ("환경", "Isaac Sim RB-Y1 · LeRobot SmolVLA")]):
     T(s, 224 + [0, 420, 760][i], 866, 700, 40, [[(k, {"bold": True}), ("  " + v, {})]], size=26, color=MUTED)
 s.notes_slide.notes_text_frame.text = ("[~15초] 팀 소개와 역할. RB-Y1 양팔 로봇이 탁자 위 조작 task 10개를 하는 SmolVLA 정책의 성공률을 높이는 "
-                                       "프로젝트. 어디서 실패하는지 먼저 진단하고, 개입을 한 요인씩 검증한 순서로 말한다.")
+                                       "프로젝트. 어디서 실패하는지 먼저 분석하고, 개입을 한 요인씩 검증한 순서로 말한다.")
 
 # ================================================================ 목차 (내용은 끝에서 채운다)
-TOC = new_slide("목차", "진단 → 가설 → 설계 → 결과 → 결론 순서로 말한다", "쪽 번호는 각 섹션의 본문 장",
-                "[~10초] 순서만 짚는다: 기준 모델이 어디서 왜 실패하는지 진단하고, 가설과 실험 설계, 시범 쪽 결과, 학습 쪽 결과, 결론과 한계.")
+TOC = new_slide("목차", "실패 분석(진단) → 가설 → 설계 → 결과 → 결론 순서로 말한다", "쪽 번호는 각 섹션의 본문 장",
+                "[~10초] 순서만 짚는다: Baseline이 어디서 왜 실패하는지 분석하고, 가설과 실험 설계, 시범 쪽 결과, 학습 쪽 결과, 결론과 한계.")
 
 section(0)
-# ================================================================ 2 기준 성능
-s = new_slide("기준 모델 — 500회 중 281회 성공",
+# ================================================================ 2 Baseline 성능
+s = new_slide("Baseline — 500회 중 281회 성공",
               "smolvla_base에서 시범 500개로 2.5만 step 학습 · T3 · T7 · T10은 50회 중 10~14회뿐",
-              "기준 모델 공식 평가 3회 (eval_smolvla_t1_t10 · r2 · r3) · numbers.json",
-              "[~35초] 과제가 준 기준 파이프라인 그대로: smolvla_base, task당 시범 50개, 2.5만 step. 공개 seed 100000~100049, task당 50회. "
+              "Baseline 공식 평가 3회 (eval_smolvla_t1_t10 · r2 · r3) · numbers.json",
+              "[~35초] 과제가 준 Baseline 파이프라인 그대로: smolvla_base, task당 시범 50개, 2.5만 step. 공개 seed 100000~100049, task당 50회. "
               "같은 모델을 세 번 평가해 281.3 ± 5.0. 오른쪽이 task 10개 장면. 낮은 task는 작은 물체 집기(T3 · T10)와 서랍+그릇(T7).")
 T(s, L, TOP, 880, 36, "task별 성공 수 / 50 · 공식 평가 3회 평균", size=24, color=MUTED)
 cd = CategoryChartData()
 cd.categories = TASKS
-cd.add_series("기준 3회 평균", [B["per_task_mean"][t] for t in TASKS])
+cd.add_series("Baseline 3회 평균", [B["per_task_mean"][t] for t in TASKS])
 gf = s.shapes.add_chart(XL_CHART_TYPE.COLUMN_CLUSTERED, E(L), E(TOP + 44), E(880), E(420), cd)
-gf.name = "기준 task별 차트"
+gf.name = "Baseline task별 차트"
 ch = gf.chart
 style_chart(ch)
 ch.value_axis.maximum_scale, ch.value_axis.minimum_scale, ch.value_axis.major_unit = 55, 0, 10
@@ -631,20 +631,20 @@ ch.plots[0].gap_width = 60
 ser = ch.plots[0].series[0]
 color_points(ser, [ACC if B["per_task_mean"][t] < 15 else (RED2 if B["per_task_mean"][t] < 20 else BAR) for t in TASKS])
 labels(ser, fmt="0.0")
-callout(s, L, 762, 880, 170, name="기준 합계")
+callout(s, L, 762, 880, 170, name="Baseline 합계")
 T(s, L + 32, 780, 440, 84, "281.3 ± 5.0", size=60, color=ACC, font=MONO, anchor=MSO_ANCHOR.MIDDLE)
 T(s, L + 32, 872, 440, 40, "10 task 합계 / 500회", size=24, color=INK2)
 T(s, L + 490, 772, 366, 150, "공식 평가 3회 평균 ± 표준편차. 같은 모델도 다시 평가하면 task마다 최대 5회 달라져, 모든 비교를 3회 평균으로 했다",
   size=24, color=INK2, anchor=MSO_ANCHOR.MIDDLE)
-T(s, 1052, TOP, 756, 36, "task 10개 장면 (기준 모델 평가 영상의 한 장면)", size=24, color=MUTED)
+T(s, 1052, TOP, 756, 36, "task 10개 장면 (Baseline 평가 영상의 한 장면)", size=24, color=MUTED)
 pic = s.shapes.add_picture(str(ASSETS / "tasks_grid_3x4b.jpg"), E(1052), E(TOP + 44), height=E(618))
 pic.name = "task 10개 장면 모음"
 
-# ================================================================ 3 진단 1 — 실패 단계
-s = new_slide("진단 1 — 어디서 실패하나",
+# ================================================================ 3 실패 분석 1 — 실패 단계
+s = new_slide("실패 분석 1 — 어디서 실패하나",
               f"실패 {tot_fail:.1f}회 중 파지 {st['grasp']:.0f} · 배치·조작 {st['place_manipulate']:.0f} — "
               f"{100 * (st['grasp'] + st['place_manipulate']) / tot_fail:.0f}%가 이 두 단계",
-              "failure_analysis.json (기준 평가 3회 평균) · tools/diag_baseline.py",
+              "failure_analysis.json (Baseline 평가 3회 평균) · tools/diag_baseline.py",
               "[~35초] 실패 218.7회를 단계로 나누면 파지가 103회로 가장 많다. 오른쪽: 그리퍼를 닫으라는 명령이 나온 순간 손끝과 물체 중심의 "
               "어긋남. 작은 물체는 2 cm 안이어야 잡히는데 놓친 시도는 4~5 cm 벗어나 있다. 다음 두 장에서 실제 장면을 본다.")
 T(s, L, TOP, 600, 36, "실패 단계 (공식 평가 3회 평균, 회)", size=24, color=MUTED)
@@ -670,13 +670,13 @@ T(s, 760, TOP + 600, 1048, 80, [[("작은 물체는 2 cm 안이어야 잡힌다.
                                  ("놓친 시도(회색)는 4~5 cm 어긋난 채 닫혔다", {})]], size=24, color=INK2)
 
 
-# ================================================================ 4·5 실패 장면 영상 (기준 모델, 2배 확대)
+# ================================================================ 4·5 실패 장면 영상 (Baseline, 2배 확대)
 def gallery(title, msg, source, clips, note, notes):
     s = new_slide(title, msg, source, notes)
     W = 544
     for i, (mp4, task, stage, fact, at) in enumerate(clips):
         x = L + i * (W + 32)
-        h = movie(s, ASSETS / mp4, x, TOP, W, f"기준 {task} 실패 영상", at_sec=at)
+        h = movie(s, ASSETS / mp4, x, TOP, W, f"Baseline {task} 실패 영상", at_sec=at)
         T(s, x, TOP + h + 14, W, 40, [[(task, {"bold": True}), ("   " + stage, {"color": ACC, "bold": True})]], size=26)
         T(s, x, TOP + h + 58, W, 110, fact, size=24, color=INK2)
     callout(s, L, 790, CW, 130, name="장면 요약")
@@ -685,8 +685,8 @@ def gallery(title, msg, source, clips, note, notes):
 
 
 gallery("파지 실패 — 손이 물체를 밀기만 하고 들지 못한다",
-        f"기준 모델의 실제 실패 장면 · 파지 실패 {st['grasp']:.0f}회 = 전체 실패의 {100 * st['grasp'] / tot_fail:.0f}%",
-        "기준 평가 영상 (공개 seed) · 집는 순간 앞뒤만 잘라 2배 확대한 사본 · failure_analysis.json",
+        f"Baseline의 실제 실패 장면 · 파지 실패 {st['grasp']:.0f}회 = 전체 실패의 {100 * st['grasp'] / tot_fail:.0f}%",
+        "Baseline 평가 영상 (공개 seed) · 집는 순간 앞뒤만 잘라 2배 확대한 사본 · failure_analysis.json",
         [("zoom_base_T1_grasp_seed100001.mp4", "T1 그릇 → 접시", "파지 실패",
           "그릇을 6 cm 밀었고 1.6 cm밖에 들리지 않았다 · seed 100001", 2.6),
          ("zoom_base_T10_grasp_seed100000.mp4", "T10 캔 2개 → 바구니", "파지 실패",
@@ -698,8 +698,8 @@ gallery("파지 실패 — 손이 물체를 밀기만 하고 들지 못한다",
         "[~40초] 영상 세 개를 차례로 재생(각 13~16초, 클릭). 숫자는 failure_analysis의 측정값: 물체가 밀린 거리와 최대로 들린 높이. "
         "공통점: 손이 물체 옆에서 닫히고, 그 뒤에도 빈손으로 운반·놓기 동작을 계속한다.")
 gallery("운반 · 조작 실패 — 들거나 열기는 하지만 끝까지 못 간다",
-        f"기준 모델의 실제 실패 장면 · 운반 {st['transport']:.0f}회 · 배치·조작 {st['place_manipulate']:.0f}회",
-        "기준 평가 영상 (공개 seed) · 2배 확대한 사본 · failure_analysis.json",
+        f"Baseline의 실제 실패 장면 · 운반 {st['transport']:.0f}회 · 배치·조작 {st['place_manipulate']:.0f}회",
+        "Baseline 평가 영상 (공개 seed) · 2배 확대한 사본 · failure_analysis.json",
         [("zoom_base_T8_transport_seed100002.mp4", "T8 그릇 쌓기", "운반 실패",
           "가운데 그릇을 들었지만 목표에서 28.7 cm 떨어진 곳에 놓았다 · seed 100002", 5.0),
          ("zoom_base_T4_drawer_seed100000.mp4", "T4 위 서랍 열기", "조작 실패",
@@ -711,13 +711,13 @@ gallery("운반 · 조작 실패 — 들거나 열기는 하지만 끝까지 못
         "[~20초] 나머지 단계의 대표 장면. T8은 들었지만 엉뚱한 곳에 놓음, T4는 서랍이 2 mm 모자람, T6은 손잡이를 거의 못 돌림. "
         "여기서는 짧게 보고, 가장 많은 파지 실패로 돌아간다.")
 
-# ================================================================ 6 진단 2 — 다시 잡지 않는다
-s = new_slide("진단 2 — 놓쳐도 다시 잡지 않는다",
+# ================================================================ 6 실패 분석 2 — 다시 잡지 않는다
+s = new_slide("실패 분석 2 — 놓쳐도 다시 잡지 않는다",
               "첫 닫기의 38%가 빗나가고, 빗나간 뒤 성공으로 끝난 것은 3%뿐",
-              "기준 평가 3회의 첫 닫기 1,189건 전수 · tools/diag_grasp_recover.py · T3 seed 100000 영상 (2배 확대)",
-              "[~35초] 영상: 기준 모델 T3 seed 100000. 케첩 옆에서 닫고, 빈손으로 바구니까지 가서 놓는 동작을 끝까지 한다. "
-              "기준 평가 3회의 첫 닫기 1,189건을 모두 세면 38%가 빗나가고, 그중 손이 물체 5 cm 안으로 돌아오는 것은 21%, 결국 성공은 3%.")
-h = movie(s, ASSETS / "zoom_base_T3_grasp_seed100000.mp4", L, TOP, 1000, "기준 T3 실패 영상 (확대)", at_sec=2.6)
+              "Baseline 평가 3회의 첫 닫기 1,189건 전수 · tools/diag_grasp_recover.py · T3 seed 100000 영상 (2배 확대)",
+              "[~35초] 영상: Baseline T3 seed 100000. 케첩 옆에서 닫고, 빈손으로 바구니까지 가서 놓는 동작을 끝까지 한다. "
+              "Baseline 평가 3회의 첫 닫기 1,189건을 모두 세면 38%가 빗나가고, 그중 손이 물체 5 cm 안으로 돌아오는 것은 21%, 결국 성공은 3%.")
+h = movie(s, ASSETS / "zoom_base_T3_grasp_seed100000.mp4", L, TOP, 1000, "Baseline T3 실패 영상 (확대)", at_sec=2.6)
 T(s, L, TOP + h + 14, 1000, 80, [[("T3 케첩 → 바구니 · seed 100000. ", {"bold": True}),
                                   ("케첩 옆에서 닫은 뒤 빈손으로 바구니까지 가서 놓는 동작을 끝까지 한다", {})]],
   size=24, color=INK2)
@@ -730,8 +730,8 @@ for i, (big, head, sub) in enumerate([("38%", "첫 닫기에서 물체를 놓침
     T(s, 1420, y + 12, 388, 130, [[(head, {"bold": True, "size": 26})], [(sub, {"color": MUTED})]], size=24,
       anchor=MSO_ANCHOR.MIDDLE, gap=4)
 
-# ================================================================ 7 진단 3 — 팔 자세를 따른다
-s = new_slide("진단 3 — 왜 빗나가고, 왜 고치지 못하나",
+# ================================================================ 7 실패 분석 3 — 팔 자세를 따른다
+s = new_slide("실패 분석 3 — 왜 빗나가고, 왜 고치지 못하나",
               "정책은 카메라 영상보다 자기 팔 자세를 따라 손을 뻗는다",
               "박형근 측정 (물체 이동 실험, T1 · T2 · T9 · T10) · 김경한 보고서 12/14 (재계획 시점 8개, 영상 토큰 선형 회귀)",
               "[~40초] 같은 장면에서 물체만 1 cm 옮기면 손끝은 0~0.5 cm만 따라간다. 재계획 순간의 예측은 영상보다 팔 자세를 따른다(경한 측정). "
@@ -749,7 +749,7 @@ for i, (head, big, sub, who) in enumerate(blocks):
 T(s, L, 506, 800, 36, "정책이 보는 카메라 3대 (머리 · 왼손목 · 오른손목) — T3 시범의 집는 순간", size=24, color=MUTED)
 pic = s.shapes.add_picture(str(ASSETS / "cams_T3_grasp_demo_row.jpg"), E(L), E(550), width=E(800))
 pic.name = "정책 입력 카메라 3대"
-callout(s, 960, 550, 848, 282, name="진단 결론")
+callout(s, 960, 550, 848, 282, name="실패 분석 결론")
 T(s, 992, 550, 784, 282,
   [[("이유 (추정)", {"bold": True, "color": ACC, "size": 28})],
    "시범에서는 팔이 움직이기 시작하면, 손 위치와 물체 위치의 상관이 1.00이다. 팔 자세만 봐도 목표가 보이므로, 정책은 이 쉬운 단서를 배웠다.",
@@ -766,7 +766,7 @@ s = new_slide("가설과 실험 설계",
               "가설마다 한 요인만 바꾸고, 판정 규칙을 결과를 보기 전에 고정했다",
               "docs/prereg.md · docs/log_1214.md (최종 모델 규칙 12/15 15:40)",
               "[~30초] 과제 고정 조건은 맨 위 한 줄. 겨냥한 원인마다 조건 하나, 바꾼 것 하나. 위 네 줄은 시범(데이터) 쪽, 아래 네 줄은 학습 쪽. "
-              "판정은 기준 3회 평균 ± 표준편차와 비교하고, 예측과 지지 · 기각 조건은 결과 전에 적어 두었다.")
+              "판정은 Baseline 3회 평균 ± 표준편차와 비교하고, 예측과 지지 · 기각 조건은 결과 전에 적어 두었다.")
 rect(s, L, TOP, CW, 88, BAND, name="고정 조건")
 T(s, L + 24, TOP, CW - 48, 88,
   ["모든 조건 고정 · smolvla_base 시작 · 시범 500개 (task당 50, 과제 상한 1,000 · task당 100) · 시범 seed 0~9999 · 학습 seed 1000",
@@ -791,19 +791,19 @@ for i, r in enumerate(rows):
           color=MUTED if i == 0 else (BLUE if (i >= 6 and j == 1) else INK), bold=(i > 0 and j == 1))
     rect(s, L, y + rh - 1, CW, 1, BAR if i == 0 else LINE)
 T(s, L, y0 + 8 * rh + 14, CW, 40, [[("판정  ", {"bold": True}),
-                                    ("기준 3회 평균 ± 표준편차와 비교. 예측과 지지 · 기각 조건은 결과 전에 문서로 고정", {})]],
+                                    ("Baseline 3회 평균 ± 표준편차와 비교. 예측과 지지 · 기각 조건은 결과 전에 문서로 고정", {})]],
   size=24, color=INK2)
 
 section(2)
 # ================================================================ 9 시범 개입 결과
 dem = [("R′ 보정 궤적", C["R_scripted"]), ("N 확인 구간", C["N_check"]), ("G 다시 잡기", C["G_regrasp_check"])]
 s = new_slide("결과 1 — 시범을 바꾼 네 시도는 모두 기각",
-              "어느 조건도 기준 281.3 ± 5.0을 넘지 못했다 — G는 193.0으로 오히려 떨어졌다",
+              "어느 조건도 Baseline 281.3 ± 5.0을 넘지 못했다 — G는 193.0으로 오히려 떨어졌다",
               "공식 평가 3회씩 (eval_exp_R_scripted · N_check · G_regrasp_check) · numbers.json · docs/log_1210.md",
-              "[~30초] 10 task 합계, 모두 2.5만 step, 공식 평가 3회 평균 ± 표준편차. R 잔차 RL은 구현 단계에서 기각. R′, N은 기준과 같거나 낮고, "
+              "[~30초] 10 task 합계, 모두 2.5만 step, 공식 평가 3회 평균 ± 표준편차. R 잔차 RL은 구현 단계에서 기각. R′, N은 Baseline과 같거나 낮고, "
               "G는 193으로 크게 떨어졌다. 기각된 결과도 그대로 보고한다. 왜 G가 떨어졌는지 다음 장.")
 T(s, L, TOP, 760, 36, "10 task 합계 / 500 · 공식 평가 3회 평균 ± 표준편차 · 모두 2.5만 step", size=24, color=MUTED)
-rows = [{"label": "기준", "value": B["mean"], "text": f"{B['mean']:.1f} ± {B['sd']:.1f}", "color": BAR, "bold": True}]
+rows = [{"label": "Baseline", "value": B["mean"], "text": f"{B['mean']:.1f} ± {B['sd']:.1f}", "color": BAR, "bold": True}]
 for nm, c in dem:
     rows.append({"label": nm, "value": c["mean"], "text": f"{c['mean']:.1f} ± {c['sd']:.1f}", "color": MUTED})
 y = hbars(s, L, TOP + 64, rows, label_w=200, max_w=330, vmax=300, bar_h=64, gap=30, value_w=230, size=26)
@@ -813,7 +813,7 @@ T(s, L + 32, y + 56, 704, 170, [[("데이터(시범)만 바꿔서는 파지 실�
   anchor=MSO_ANCHOR.MIDDLE, gap=8)
 verd = [("R 잔차 RL — 구현 단계 기각", "T3 들어 올림 8% → 2~8%. 스크립트 보정(29%)보다 못함"),
         (f"R′ 보정 궤적 — 기각", "T2 · T10이 떨어졌다. 보정 궤적이 시범 분포와 어긋남"),
-        (f"N 확인 구간 — 기각", "놓친 뒤 행동이 기준과 같다"),
+        (f"N 확인 구간 — 기각", "놓친 뒤 행동이 Baseline과 같다"),
         (f"G 다시 잡기 — 기각", "다시 잡기는 배웠지만 첫 닫기가 더 빗나감 → 다음 장")]
 for i, (hd, why) in enumerate(verd):
     y = TOP + i * 168
@@ -825,7 +825,7 @@ for i, (hd, why) in enumerate(verd):
 s = new_slide("왜 시범으로는 안 됐나 — G 모델의 행동",
               "다시 닫기는 배웠다 (37 → 82%) · 그러나 첫 닫기가 더 빗나갔다 (38 → 64%)",
               "G 평가 영상 (eval_exp_G_regrasp_check_r2, T3) 2배 확대 · 첫 닫기 전수 집계 · tools/diag_grasp_recover.py",
-              "[~40초] 왼쪽 영상: G 모델이 두 번 놓치고 세 번째에 케첩을 잡는다 — 다시 잡기를 배웠다. 가운데 영상: 같은 모델이 기준 실패와 같은 "
+              "[~40초] 왼쪽 영상: G 모델이 두 번 놓치고 세 번째에 케첩을 잡는다 — 다시 잡기를 배웠다. 가운데 영상: 같은 모델이 Baseline 실패와 같은 "
               "seed 100000에서 13번 닫지만 매번 케첩에서 11~15 cm 떨어진 곳이다. 오른쪽 숫자: 다시 닫는 비율은 37 → 82%로 올랐지만, 첫 닫기에서 "
               "놓치는 비율이 38 → 64%로 늘어 합계는 281 → 193. 아래는 추정.")
 VW = 520
@@ -840,15 +840,15 @@ for i, (mp4, hd, fact, at) in enumerate([
     T(s, x, TOP + h + 52, VW, 80, fact, size=24, color=INK2)
 bx = L + 2 * VW + 28 + 44
 bw = R - bx
-T(s, bx, TOP, bw, 36, "첫 닫기 기준 · 공식 평가 3회 평균", size=24, color=MUTED)
+T(s, bx, TOP, bw, 36, "첫 닫기 전수 · 공식 평가 3회 평균", size=24, color=MUTED)
 T(s, bx, TOP + 50, bw, 36, "놓친 뒤 다시 닫음", size=24, bold=True)
-hbars(s, bx, TOP + 92, [{"label": "기준", "value": 37, "text": "37%", "color": BAR},
+hbars(s, bx, TOP + 92, [{"label": "Baseline", "value": 37, "text": "37%", "color": BAR},
                         {"label": "G", "value": 82, "text": "82%", "color": SLATE, "bold": True}],
-      label_w=70, max_w=320, vmax=100, bar_h=40, gap=10, value_w=110)
+      label_w=110, max_w=280, vmax=100, bar_h=40, gap=10, value_w=110)
 T(s, bx, TOP + 212, bw, 36, "첫 닫기에서 놓침", size=24, bold=True)
-hbars(s, bx, TOP + 254, [{"label": "기준", "value": 38, "text": "38%", "color": BAR},
+hbars(s, bx, TOP + 254, [{"label": "Baseline", "value": 38, "text": "38%", "color": BAR},
                          {"label": "G", "value": 64, "text": "64%", "color": ACC, "bold": True, "vcolor": ACC}],
-      label_w=70, max_w=320, vmax=100, bar_h=40, gap=10, value_w=110)
+      label_w=110, max_w=280, vmax=100, bar_h=40, gap=10, value_w=110)
 T(s, bx, TOP + 366, bw, 40, [[("합계 281.3 → 193.0", {"font": MONO, "color": ACC, "bold": True})]], size=26)
 callout(s, L, 716, CW, 214, name="G 해석")
 T(s, L + 32, 716, CW - 64, 214,
@@ -861,11 +861,11 @@ T(s, L + 32, 716, CW - 64, 214,
 section(3)
 # ================================================================ 11 학습 쪽 개입 ① — W · P
 s = new_slide("학습 쪽 개입 ① — W · P: 잡는 순간에 영상을 쓰게",
-              "시범 500개와 학습 설정은 그대로 · 손실만 바꿨다 — 진단 2 · 3에서 나온 두 조건",
+              "시범 500개와 학습 설정은 그대로 · 손실만 바꿨다 — 실패 분석 2 · 3에서 나온 두 조건",
               "tools/train_variants.py · docs/run_logs/W_graspweight3_100k_train.log · P_foresight01_100k_train.log",
-              "[~45초] 둘 다 시범은 기준과 같은 500개, 바꾼 것은 손실뿐. W: 그리퍼가 닫히기 전 50 step부터 닫힌 뒤 10 step까지의 표본(전체의 21.8%) "
+              "[~45초] 둘 다 시범은 Baseline과 같은 500개, 바꾼 것은 손실뿐. W: 그리퍼가 닫히기 전 50 step부터 닫힌 뒤 10 step까지의 표본(전체의 21.8%) "
               "손실을 3배로 센다 — 실패의 절반이 파지이고 첫 닫기의 38%가 빗나가기 때문. P: 다음에 그리퍼가 닫힐 때의 팔 관절을 미리 맞히는 "
-              "작은 머리를 붙인다 — 물체 위치가 무작위라 지금 팔 자세만으로는 답이 없어서 영상을 써야 한다(진단 3). 머리는 학습 때만 쓰고 "
+              "작은 머리를 붙인다 — 물체 위치가 무작위라 지금 팔 자세만으로는 답이 없어서 영상을 써야 한다(실패 분석 3). 머리는 학습 때만 쓰고 "
               "저장 가중치에는 없어서 공식 평가는 그대로다. 공통 설정은 아래 띠.")
 CWD = 832
 
@@ -883,7 +883,7 @@ def rows3(x, y, items, lab_w=124):
 x = L
 rule(s, x, TOP, CWD, color=BLUE)
 T(s, x, TOP + 16, CWD, 44, [[("W 잡는 순간 가중", {"bold": True, "color": BLUE, "size": 30}), ("    박형근", {"color": MUTED})]], size=24)
-rows3(x, TOP + 76, [("진단", "실패의 47%가 파지이고 첫 닫기의 38%가 빗나간다 (진단 1 · 2). 승부처인 잡는 순간을 더 세게 배우게 한다", 72),
+rows3(x, TOP + 76, [("근거", "실패의 47%가 파지, 첫 닫기의 38%가 빗나간다 (분석 1 · 2). 승부처인 잡는 순간을 더 세게 배우게 한다", 72),
                     ("바꾼 것", "그리퍼가 닫히기 전 50 step(행동 묶음 길이)부터 닫힌 뒤 10 step까지, 그 사이 표본의 손실 ×3", 72)])
 yb = TOP + 290
 T(s, x, yb - 44, 300, 36, "시범 하나 (모식도)", size=24, color=MUTED)
@@ -903,7 +903,7 @@ x = L + CWD + 32
 rule(s, x, TOP, CWD, color=BLUE)
 T(s, x, TOP + 16, CWD, 44, [[("P 잡을 자세 미리 맞히기", {"bold": True, "color": BLUE, "size": 30}), ("    박형근", {"color": MUTED})]],
   size=24)
-rows3(x, TOP + 76, [("진단", "정책은 영상보다 팔 자세를 따른다 (진단 3). 팔 자세만으로는 풀 수 없는 문제를 함께 내서 영상을 쓰게 한다", 72),
+rows3(x, TOP + 76, [("근거", "정책은 영상보다 팔 자세를 따른다 (분석 3). 팔 자세만으로는 풀 수 없는 문제를 함께 내서 영상을 쓰게 한다", 72),
                     ("바꾼 것", "'다음에 그리퍼가 닫힐 때의 팔 관절 − 지금 팔 관절'을 맞히는 보조 머리를 붙이고 그 오차 ×0.1을 손실에 더한다", 72)])
 yb = TOP + 262
 for (bx, bw, top, bot, tint) in [(0, 286, "행동 전문가 출력", "720차원", CARD), (336, 160, "은닉층", "256", CARD),
@@ -919,7 +919,7 @@ rect(s, L, 820, CW, 104, BAND, name="W P 공통 설정")
 T(s, L + 24, 820, CW - 48, 104,
   [[("W · P 공통  ", {"bold": True, "color": INK}),
     ("smolvla_base에서 시작 · 10만 step · batch 16 · 학습 seed 1000 · cosine 감쇠 (감쇠 구간도 10만 step)", {})],
-   "VRAM 상한 7.5 GB (실제 최대 6.1 GB) · RTX 6000에서 둘을 동시에 약 16시간 · 기준과 다른 것은 step 수와 손실뿐 · 평가는 공식 스크립트 그대로"],
+   "VRAM 상한 7.5 GB (실제 최대 6.1 GB) · RTX 6000에서 둘을 동시에 약 16시간 · Baseline과 다른 것은 step 수와 손실뿐 · 평가는 공식 스크립트 그대로"],
   size=24, color=INK2, anchor=MSO_ANCHOR.MIDDLE, gap=4)
 
 # ================================================================ 12 학습 쪽 개입 ② — FP32 · 10만 step
@@ -928,7 +928,7 @@ s = new_slide("학습 쪽 개입 ② — FP32 정밀도 · 학습량 10만 step"
               "오준성 보고서 12/13 · 전체 평가 12/15 · 김경한 보고서 12/14 · docs/log_1214.md · numbers.json",
               "[~40초] FP32(준성): 학습 대상 파라미터 약 1억 개와 AdamW 상태를 BF16에서 FP32로 바꿨다. BF16은 유효 비트가 8개뿐이라 작은 갱신이 "
               "반올림으로 사라질 수 있다는 가설. 같은 2.5만 step에서 321/500, 파지 103 → 90, 배치·조작 76 → 46. 단, 준성 PC 1회이고 평가 로더를 "
-              "바꿔 쟀는지는 확인 중이다. 10만 step(경한): 2.5만 → 5만 → 10만으로 303 → 339 → 402. W · P도 10만 step이라 이 값이 비교 기준선이다.")
+              "바꿔 쟀는지는 확인 중이다. 10만 step(경한): 2.5만 → 5만 → 10만으로 303 → 339 → 402. W · P도 10만 step이라 이 값이 비교 대상이다.")
 FW = 1000
 rule(s, L, TOP, FW)
 T(s, L, TOP + 16, FW, 44, [[("FP32 정밀도", {"bold": True, "size": 30}), ("    오준성", {"color": MUTED})]], size=24)
@@ -939,27 +939,27 @@ rows3(L, TOP + 76, [("가설", "BF16의 유효 비트는 8개 (FP32 24개) — �
 ry = TOP + 236
 rect(s, L, ry, FW, 1, LINE)
 T(s, L, ry + 16, 380, 84, f"{JS['runs'][0]} / 500", size=56, color=ACC, font=MONO, anchor=MSO_ANCHOR.MIDDLE)
-T(s, L, ry + 104, 380, 76, [f"성공률 {100 * JS['runs'][0] / 500:.1f}% · 준성 PC 1회", f"기준 {B['mean']:.1f} ± {B['sd']:.1f} (3회 평균)"],
+T(s, L, ry + 104, 380, 76, [f"성공률 {100 * JS['runs'][0] / 500:.1f}% · 준성 PC 1회", f"Baseline {B['mean']:.1f} ± {B['sd']:.1f} (3회 평균)"],
   size=24, color=INK2, gap=2)
 bx0 = L + 404
 for j, (nm, k) in enumerate([("파지 실패", "grasp"), ("배치·조작 실패", "place_manipulate")]):
     yy = ry + 16 + j * 96
     T(s, bx0, yy, 180, 80, nm, size=24, bold=True, anchor=MSO_ANCHOR.MIDDLE)
-    hbars(s, bx0 + 180, yy, [{"label": "기준", "value": st[k], "text": f"{st[k]:.0f}", "color": BAR},
+    hbars(s, bx0 + 180, yy, [{"label": "Baseline", "value": st[k], "text": f"{st[k]:.0f}", "color": BAR},
                              {"label": "FP32", "value": JS["failure_stages"][k], "text": str(JS["failure_stages"][k]),
                               "color": ACC, "bold": True, "vcolor": ACC}],
-          label_w=70, max_w=230, vmax=110, bar_h=36, gap=8, value_w=80)
+          label_w=110, max_w=200, vmax=110, bar_h=36, gap=8, value_w=70)
 callout(s, L, TOP + 470, FW, 160, name="FP32 주의", color=AMBER, tint=AMBER_T)
 T(s, L + 32, TOP + 470, FW - 64, 160,
   [[("확인 중", {"bold": True, "color": AMBER, "size": 26})],
    "전체 평가를 '저장한 정밀도를 복원하는 평가 로더'로 쟀는지 확인하고 있다. 공식 평가(원본 로더)가 FP32 가중치를 BF16으로 읽으면 "
-   "효과가 달라질 수 있다. 준성 PC 1회 평가라, 우리 머신에서 3회 평균한 기준과는 머신도 다르다"],
+   "효과가 달라질 수 있다. 준성 PC 1회 평가라, 우리 머신에서 3회 평균한 Baseline과는 머신도 다르다"],
   size=24, color=INK2, anchor=MSO_ANCHOR.MIDDLE, gap=6)
 KX = L + FW + 64
 KW = R - KX
 rule(s, KX, TOP, KW)
 T(s, KX, TOP + 16, KW, 44, [[("학습량 10만 step", {"bold": True, "size": 30}), ("    김경한", {"color": MUTED})]], size=24)
-T(s, KX, TOP + 76, KW, 110, "2.5만 → 5만 → 10만 step. 학습률 감소 구간도 전체 step에 맞췄다. 나머지는 기준과 같다", size=24)
+T(s, KX, TOP + 76, KW, 110, "2.5만 → 5만 → 10만 step. 학습률 감소 구간도 전체 step에 맞췄다. 나머지는 Baseline과 같다", size=24)
 T(s, KX, TOP + 200, KW, 36, "10 task 합계 / 500 · 경한 PC 1회", size=24, color=MUTED)
 hbars(s, KX, TOP + 250, [{"label": "2.5만", "value": 303, "text": "303", "color": BAR},
                          {"label": "5만", "value": 339, "text": "339", "color": BAR2},
@@ -967,25 +967,25 @@ hbars(s, KX, TOP + 250, [{"label": "2.5만", "value": 303, "text": "303", "color
                           "vcolor": ACC}],
       label_w=90, max_w=400, vmax=500, bar_h=48, gap=18, value_w=90)
 T(s, KX, TOP + 456, KW, 40, "파지 실패 111 → 58건 (경한 보고서)", size=24, color=INK2)
-rect(s, KX, TOP + 520, KW, 110, BAND, name="10만 step 기준선")
+rect(s, KX, TOP + 520, KW, 110, BAND, name="10만 step 비교 대상")
 T(s, KX + 24, TOP + 520, KW - 48, 110, [[("W · P도 10만 step. ", {"bold": True}),
-                                         ("방법의 효과와 학습량의 효과를 가르는 기준선이 이 값이다", {})]],
+                                         ("방법의 효과와 학습량의 효과를 가르는 비교 대상이 이 값이다", {})]],
   size=24, anchor=MSO_ANCHOR.MIDDLE)
 
 # ================================================================ 13 결과 종합
 done = FIN is not None
 RULE = "경한 10만 step · W · P 중에서, 공개 seed 500회 합계가 가장 높은 쪽. 동점이면 경한 → W → P"
-s = new_slide("결과 2 — 학습 쪽 개입은 기준을 넘었다",
-              (f"최종 모델 {FIN_NAME} {FIN['total']} / 500 — 기준 {B['mean']:.1f} ± {B['sd']:.1f}에서 {FIN['total'] - B['mean']:+.0f}회"
+s = new_slide("결과 2 — 학습 쪽 개입은 Baseline을 넘었다",
+              (f"최종 모델 {FIN_NAME} {FIN['total']} / 500 — Baseline {B['mean']:.1f} ± {B['sd']:.1f}에서 {FIN['total'] - B['mean']:+.0f}회"
                if done else f"FP32 {JS['runs'][0]} · 10만 step {KH['runs'][0]} — W · P는 dell05에서 공식 평가 중"),
               "numbers.json · 오준성 평가 12/15 · 김경한 보고서 12/14 · dell05 공식 평가 (eval_*_100k_b)",
-              "[~40초] 10 task 합계. 기준은 3회 평균, 나머지는 1회. FP32는 준성 PC, 10만 step은 경한 PC에서 쟀다(같은 기준 모델이 PC에 따라 281~303). "
+              "[~40초] 10 task 합계. Baseline은 3회 평균, 나머지는 1회. FP32는 준성 PC, 10만 step은 경한 PC에서 쟀다(같은 Baseline이 PC에 따라 281~303). "
               "W · P는 dell05에서 공식 스크립트로 평가. 최종 모델은 W · P 결과가 나오기 전에 정한 규칙(경한 10만 step · W · P 중 합계가 가장 높은 쪽)으로 "
               "골랐다.")
-T(s, L, TOP, 1000, 36, "10 task 합계 / 500 · 기준은 3회 평균 ± 표준편차, 나머지는 평가 1회", size=24, color=MUTED)
+T(s, L, TOP, 1000, 36, "10 task 합계 / 500 · Baseline은 3회 평균 ± 표준편차, 나머지는 평가 1회", size=24, color=MUTED)
 kfin = done and FINAL == "K"
 k_total = K_RES["total"] if K_RES else KH["runs"][0]
-rows = [{"label": "기준 2.5만 step", "value": B["mean"], "text": f"{B['mean']:.1f} ± {B['sd']:.1f}", "color": BAR},
+rows = [{"label": "Baseline 2.5만 step", "value": B["mean"], "text": f"{B['mean']:.1f} ± {B['sd']:.1f}", "color": BAR},
         {"label": "FP32 2.5만 (준성 PC)", "value": JS["runs"][0], "text": str(JS["runs"][0]), "color": BAR2},
         {"label": RES.get("K_label", "10만 step (경한 · 재평가)") if K_RES else "10만 step (경한 PC)", "value": k_total,
          "text": str(k_total) + ("  ← 최종" if kfin else ""), "color": BLUE if kfin else BAR2, "bold": kfin,
@@ -998,7 +998,7 @@ for k, nm, r in (("W", "W 잡는 순간 가중 10만", W_RES), ("P", "P 자세 �
     else:
         rows.append({"label": nm, "pending": True, "text": "dell05 평가 중"})
 y = hbars(s, L, TOP + 64, rows, label_w=340, max_w=440, vmax=500, bar_h=68, gap=32, value_w=260, size=26)
-T(s, L, y + 44, 1050, 80, "괄호 = 다른 PC에서 잰 값 (같은 기준 모델이 PC에 따라 281~303). W · P는 dell05 (RTX 3090), 공식 스크립트",
+T(s, L, y + 44, 1050, 80, "괄호 = 다른 PC에서 잰 값 (같은 Baseline이 PC에 따라 281~303). W · P는 dell05 (RTX 3090), 공식 스크립트",
   size=24, color=MUTED)
 if done:
     where = RES.get("final_where", "경한 PC 평가 1회" if (FINAL == "K" and not K_RES) else "dell05 공식 평가 1회차")
@@ -1015,7 +1015,7 @@ else:
     T(s, 1232, TOP, 544, 250,
       [[("중간값 (공식 수치 아님)", {"bold": True, "color": AMBER, "size": 26})],
        [("W 83% · P 82%", {"font": MONO, "size": 44, "color": INK})],
-       "Spark에서 먼저 끝난 회차 (task당 8~27회). 같은 seed의 기준은 64%"], size=24, color=INK2,
+       "Spark에서 먼저 끝난 회차 (task당 8~27회). 같은 seed의 Baseline은 64%"], size=24, color=INK2,
       anchor=MSO_ANCHOR.MIDDLE, gap=6)
     card(s, 1200, TOP + 274, 608, 290, name="제출 규칙")
     T(s, 1232, TOP + 274, 544, 290,
@@ -1030,14 +1030,14 @@ s = new_slide("어디가 나아졌나 — task별 성공과 실패 단계",
                (f"FP32는 파지 {g0:.0f} → {JS['failure_stages']['grasp']} · 배치·조작 {p0:.0f} → {JS['failure_stages']['place_manipulate']}"
                 + (" — 최종 모델은 단계별 값이 없다" if done else " — 최종 모델 값은 평가가 끝나면 채운다"))),
               "numbers.json · failure_analysis.json · 오준성 평가 12/15 · 김경한 보고서 12/14",
-              "[~40초] 왼쪽: task별 성공 수. 기준에서 낮았던 T3 · T7 · T10이 어떻게 변했는지 본다. 오른쪽: 실패 단계가 어떻게 변했는지 — "
-              "진단에서 표적으로 삼은 파지 단계가 줄었는지가 핵심이다. 경한 10만 step 모델은 단계별 값이 없어 합계와 task별 값만 있다.")
-series = [("기준 2.5만", [B["per_task_mean"][t] for t in TASKS], BAR),
+              "[~40초] 왼쪽: task별 성공 수. Baseline에서 낮았던 T3 · T7 · T10이 어떻게 변했는지 본다. 오른쪽: 실패 단계가 어떻게 변했는지 — "
+              "실패 분석에서 표적으로 삼은 파지 단계가 줄었는지가 핵심이다. 경한 10만 step 모델은 단계별 값이 없어 합계와 task별 값만 있다.")
+series = [("Baseline 2.5만", [B["per_task_mean"][t] for t in TASKS], BAR),
           ("FP32 (준성 PC)", [JS["per_task"][t] for t in TASKS], BAR2),
           ("10만 step (경한 PC)", [(K_RES or KH)["per_task"][t] for t in TASKS], BLUE if kfin else INK2)]
 if done and FINAL in ("W", "P"):
     series.append((f"최종 {FINAL} 10만", [FIN["per_task"][t] for t in TASKS], BLUE))
-T(s, L, TOP, 1040, 36, "task별 성공 수 / 50 · 기준은 3회 평균", size=24, color=MUTED)
+T(s, L, TOP, 1040, 36, "task별 성공 수 / 50 · Baseline은 3회 평균", size=24, color=MUTED)
 cd = CategoryChartData()
 cd.categories = TASKS
 for nm, v, _ in series:
@@ -1053,8 +1053,8 @@ for sr, (_, _, col) in zip(ch.plots[0].series, series):
     sr.format.fill.solid()
     sr.format.fill.fore_color.rgb = col
 tx, tw = 1200, 608
-T(s, tx, TOP, tw, 36, "실패 단계 변화 (회) · 기준은 3회 평균", size=24, color=MUTED)
-heads = ["", "기준", "FP32", {"W": "최종 W", "P": "최종 P", "K": "최종 10만"}.get(FINAL, "최종") if done else "최종"]
+T(s, tx, TOP, tw, 36, "실패 단계 변화 (회) · Baseline은 3회 평균", size=24, color=MUTED)
+heads = ["", "Baseline", "FP32", {"W": "최종 W", "P": "최종 P", "K": "최종 10만"}.get(FINAL, "최종") if done else "최종"]
 cxs = [0, 200, 336, 472]
 for j, hd in enumerate(heads):
     T(s, tx + cxs[j], TOP + 50, 136 if j else 200, 44, hd, size=24, color=BLUE if j == 3 else MUTED, bold=(j == 3),
@@ -1077,13 +1077,13 @@ if FIN_ST:
     callout(s, tx, yy, tw, 210, name="단계 변화 요약", color=BLUE, tint=BLUE_T)
     T(s, tx + 32, yy, tw - 64, 210,
       [[(f"파지 실패 {g0:.0f} → {stage_of(FIN_ST, 'grasp')}회", {"bold": True, "color": BLUE, "size": 30})],
-       f"배치·조작 {p0:.0f} → {stage_of(FIN_ST, 'place_manipulate')}회. 진단에서 표적으로 삼은 "
+       f"배치·조작 {p0:.0f} → {stage_of(FIN_ST, 'place_manipulate')}회. 실패 분석에서 표적으로 삼은 "
        "'잡는 순간'의 실패가 얼마나 줄었는지가 핵심"], size=24, color=INK2, anchor=MSO_ANCHOR.MIDDLE, gap=8)
 elif done:
     callout(s, tx, yy, tw, 210, name="단계 변화 요약", color=BLUE, tint=BLUE_T)
     T(s, tx + 32, yy, tw - 64, 210,
       [[("파지 실패 111 → 58건 (경한 PC)", {"bold": True, "color": BLUE, "size": 30})],
-       "경한 보고서 12/14: 같은 PC의 기준 2.5만 step과 비교한 값. 10만 step 모델의 나머지 단계 값은 없다"],
+       "경한 보고서 12/14: 같은 PC의 Baseline 2.5만 step과 비교한 값. 10만 step 모델의 나머지 단계 값은 없다"],
       size=24, color=INK2, anchor=MSO_ANCHOR.MIDDLE, gap=8)
 else:
     callout(s, tx, yy, tw, 210, name="단계 변화 대기", color=AMBER, tint=AMBER_T)
@@ -1096,14 +1096,14 @@ else:
 succ = RES.get("success_video")
 succ_ok = bool(succ) and Path(succ).exists()
 base_v = Path(RES.get("base_video") or ASSETS / "T3_failure_seed100000.mp4")
-s = new_slide("같은 장면 — 기준은 놓치고, 최종 모델은 잡는다",
+s = new_slide("같은 장면 — Baseline은 놓치고, 최종 모델은 잡는다",
               RES.get("pair_msg", "T3 케첩 → 바구니 · 공개 seed 100000 · 같은 물체 배치에서 시작"),
-              "기준 평가 영상 (eval_smolvla_t1_t10) · 최종 모델 공식 평가 영상",
-              "[~35초] 같은 seed, 같은 물체 배치. 왼쪽 기준 모델은 물체 옆에서 닫고 빈손으로 진행한다. 오른쪽 최종 모델은 같은 장면에서 "
+              "Baseline 평가 영상 (eval_smolvla_t1_t10) · 최종 모델 공식 평가 영상",
+              "[~35초] 같은 seed, 같은 물체 배치. 왼쪽 Baseline은 물체 옆에서 닫고 빈손으로 진행한다. 오른쪽 최종 모델은 같은 장면에서 "
               "물체를 잡아 옮긴다. 두 영상 모두 공식 평가 때 자동 저장된 원본이다.")
 VW = 800
-T(s, L, TOP, VW, 40, [[("기준 2.5만 step", {"bold": True}), ("   실패", {"bold": True, "color": ACC})]], size=26)
-h = movie(s, base_v, L, TOP + 50, VW, "기준 실패 영상 (원본)", at_sec=RES.get("base_video_poster_sec", 4.0))
+T(s, L, TOP, VW, 40, [[("Baseline 2.5만 step", {"bold": True}), ("   실패", {"bold": True, "color": ACC})]], size=26)
+h = movie(s, base_v, L, TOP + 50, VW, "Baseline 실패 영상 (원본)", at_sec=RES.get("base_video_poster_sec", 4.0))
 T(s, L, TOP + 50 + h + 14, VW, 80,
   RES.get("base_video_caption", "케첩 옆에서 닫은 뒤 빈손으로 바구니까지 가서 놓는다 (50.7초)"), size=24, color=INK2)
 x2 = R - VW
@@ -1130,56 +1130,66 @@ section(4)
 conc = RES.get("conclusion")
 s = new_slide("결론과 한계",
               "실패의 중심은 잡는 순간 — 시범이 아니라 학습 방식을 바꿔야 줄었다",
-              "docs/log_1214.md · docs/prereg.md · numbers.json",
-              "[~45초] 결론: 진단(잡는 순간, 영상보다 팔 자세), 기각(시범 쪽 네 시도), 효과(학습 쪽 개입), 최종 모델 규칙. 한계: 평가 1회 · 학습 seed 하나, "
-              "PC 차이와 FP32 평가 로더 확인, 10만 step에서 학습량 효과와 방법 효과가 섞임, 배치·조작은 표적 밖. 향후 과제: W · P의 효과가 task마다 갈리는 경향이 보여(아직 중간값, 평가가 끝나면 같은 seed로 확인), 스킬별 전문가를 라우터가 고르는 MoE 행동 헤드를 한 가중치 안에 두는 것. 이번에는 구조가 바뀌면 공식 평가 스크립트로 불러올 수 없고 시간이 부족해, 가장 가까운 W+P 동시 학습을 RTX 6000에서 돌리고 있다. 기각된 결과와 한계를 그대로 보고한다.")
-LW = 920
-blocks = [("실패의 중심은 물체를 잡는 순간이다",
-           f"실패의 {100 * st['grasp'] / tot_fail:.0f}%가 파지. 첫 닫기의 38%가 빗나가고, 그 뒤 성공은 3%. "
-           "정책은 영상보다 팔 자세를 따른다", True),
-          ("시범을 바꾼 네 시도는 모두 기각",
-           "R · R′ · N · G 모두 기준 281.3 ± 5.0을 넘지 못했다. G는 다시 잡기를 배웠지만 첫 닫기가 더 빗나가 193.0", False),
-          ("학습 쪽 개입은 기준을 넘었다",
-           (f"FP32 {JS['runs'][0]} · 10만 step {k_total} · W {W_RES['total']} · P {P_RES['total']} / 500"
-            + (f". 최종 모델 파지 실패 {g0:.0f} → {stage_of(FIN_ST, 'grasp')}회" if FIN_ST else "") if done
-            else f"FP32 {JS['runs'][0]} · 10만 step {KH['runs'][0]} / 500. W · P의 값은 dell05 공식 평가로 채운다"), False),
-          ("최종 모델은 W · P 결과 전에 정한 규칙으로",
-           (f"경한 10만 step · W · P 중 합계가 가장 높은 쪽 = {FIN_NAME}" if done else RULE), False)]
-if conc:  # results_final.json 이 결론 문장을 주면 본문만 바꾼다
-    for i, c in enumerate(conc[:len(blocks)]):
-        blocks[i] = (blocks[i][0], c, blocks[i][2])
-y = TOP
-for hd, body, hot in blocks:
-    hgt = 120
-    if hot:
-        callout(s, L, y, LW, hgt)
-    else:
-        card(s, L, y, LW, hgt)
-    T(s, L + 28, y, LW - 56, hgt, [[(hd, {"bold": True, "size": 26, "color": ACC if hot else INK})], body], size=24,
-      anchor=MSO_ANCHOR.MIDDLE, gap=4)
-    y += hgt + 12
-RX = L + LW + 48
-RW = R - RX
-T(s, RX, TOP, RW, 40, "한계", size=26, bold=True, color=MUTED)
-lims = [("평가 1회 · 학습 seed 하나", "W · P · FP32 · 10만 step 모두. 같은 모델도 다시 평가하면 task마다 최대 5회 다르다"),
-        ("PC가 다르다", "FP32는 준성 PC, 10만 step은 경한 PC 값 (같은 기준 모델이 PC에 따라 281~303). FP32는 평가 로더도 확인 중"),
-        ("학습량과 방법이 섞여 있다", "W · P는 10만 step이다. 같은 머신에서 잰 10만 step 기준과의 비교가 남았다"),
-        ("표적 밖", "배치·조작 실패 (서랍 · 문 · 손잡이)는 다루지 않았다")]
-y = TOP + 52
-for hd, body in lims:
-    rect(s, RX, y, RW, 1, LINE)
-    T(s, RX, y + 10, RW, 106, [[(hd + " — ", {"bold": True}), (body, {})]], size=24)
-    y += 116
-# 향후 과제 (형근 12/15): 숫자 없이 쓴다. task별 차이는 평가가 끝난 뒤 같은 seed 비교로 확인할 경향이다.
-# results_final.json 의 "future_work" (문장 목록) 로 본문을 바꿀 수 있다.
+              "docs/log_1214.md · docs/prereg.md · numbers.json · 그림 출처: AtomicVLA (arXiv:2603.07648, CC BY 4.0)",
+              "[~45초] 결론: 실패의 중심은 잡는 순간(영상보다 팔 자세를 따름), 시범 쪽 네 시도는 기각, 학습 쪽 개입은 Baseline을 넘음, 최종 모델은 미리 정한 규칙으로. "
+              "한계: 평가 1회 · 학습 seed 하나, PC가 다름(FP32는 평가 로더도 확인 중), 10만 step에서 학습량 효과와 방법 효과가 섞임, 배치·조작은 표적 밖. "
+              "향후 과제: W · P의 효과가 task마다 갈리는 경향이 보여(아직 중간값, 평가가 끝나면 같은 seed로 확인), 스킬별 전문가를 라우터가 고르는 "
+              "MoE 행동 헤드를 한 가중치 안에 두는 것. 오른쪽 그림은 AtomicVLA의 구조로, 스킬 라우터가 스킬 전문가 하나를 고르고 공유 전문가와 합친다. "
+              "이번에는 구조가 바뀌면 공식 평가 스크립트로 불러올 수 없고 시간이 부족해, 가장 가까운 W+P 동시 학습을 RTX 6000에서 돌리고 있다.")
+# 가로 행 세 줄: 결론 · 한계 · 향후 과제 (형근 12/15). 각 행 = 왼쪽 이름 칸 + 내용.
+LBL = 150
+CX = L + 24 + LBL
+CWID = CW - 48 - LBL
+# 본문은 줄 목록 (한 칸에 두 줄까지, 한 줄 약 14자)
+concl = [("실패의 중심은 잡는 순간", [f"파지가 실패의 {100 * st['grasp'] / tot_fail:.0f}%", "첫 닫기의 38%가 빗나감"]),
+         ("시범 쪽 네 시도는 기각", ["어느 조건도", "Baseline을 넘지 못함"]),
+         ("학습 개입은 Baseline 초과",
+          ([f"W {W_RES['total']} · P {P_RES['total']}", f"10만 step {k_total} · FP32 {JS['runs'][0]}"] if done
+           else [f"FP32 {JS['runs'][0]} · 10만 step {KH['runs'][0]}", "W · P는 평가 중"])),
+         ("최종 모델은 사전 규칙으로",
+          (["합계가 가장 높은 쪽", f"= {FIN_NAME}"] if done else ["10만 step · W · P 중", "합계가 가장 높은 쪽"]))]
+if conc:  # results_final.json 이 결론 문장을 주면 본문만 바꾼다 (문자열 또는 줄 목록)
+    for i, c in enumerate(conc[:len(concl)]):
+        concl[i] = (concl[i][0], c if isinstance(c, list) else [c])
+lims = [("평가 1회 · 학습 seed 하나", ["재평가하면 task마다", "최대 5회 차이"]),
+        ("PC가 다르다", ["FP32는 준성 PC", "10만 step은 경한 PC"]),
+        ("학습량과 방법이 섞임", ["W · P도 10만 step", "같은 머신 비교가 남음"]),
+        ("표적 밖", ["배치·조작 실패는", "다루지 않음"])]
+
+
+def band_row(y, h, label, fill, items=None, line=None):
+    rect(s, L, y, CW, h, fill, line=line, name=f"{label} 행")
+    T(s, L + 24, y, LBL, h, label, size=26, bold=True, color=ACC, anchor=MSO_ANCHOR.MIDDLE, name=f"{label} 이름")
+    if items:
+        gapx = 24
+        cw_ = (CWID - gapx * (len(items) - 1)) / len(items)
+        for k, (hd, body) in enumerate(items):
+            T(s, CX + k * (cw_ + gapx), y + 20, cw_, h - 40, [[(hd, {"bold": True})]] + [[(b, {"color": INK2})] for b in body],
+              size=24, gap=2, name=f"{label} {k + 1}")  # 위 맞춤: 칸마다 제목 높이가 같게
+
+
+RH = 150
+band_row(TOP, RH, "결론", ACC_T, concl)
+band_row(TOP + RH + 14, RH, "한계", BAND, lims)
+# 향후 과제: 숫자 없이 쓴다 (task별 차이는 평가가 끝난 뒤 같은 seed 비교로 확인할 경향).
+# results_final.json 의 "future_work" (문장 목록) 로 본문 줄을 바꿀 수 있다.
 fw = RES.get("future_work") or [
-    "W · P의 효과가 task마다 갈리는 경향 (평가 완료 뒤 같은 seed 비교로 확인) → 한 가중치 안에서 라우터가 실패 유형별 전문가를 고른다.",
-    "이번에 안 한 이유: 구조가 바뀌면 공식 eval_smolvla.sh로 불러올 수 없고 학습 시간도 부족. 가장 가까운 W + P 동시 학습을 RTX 6000에서 진행 중"]
-FY = TOP + 530
-rect(s, L, FY, CW, 140, BAND, name="향후 과제 띠")
-T(s, L + 24, FY, CW - 48, 140, [[("향후 과제  ", {"bold": True, "color": ACC, "size": 26}),
-                                 ("스킬별 전문가를 라우터가 고르는 MoE 행동 헤드", {"bold": True, "size": 26})]] + list(fw),
-  size=24, color=INK2, anchor=MSO_ANCHOR.MIDDLE, gap=2, name="향후 과제")
+    "W · P의 효과가 task마다 갈리는 경향 (평가 완료 뒤 같은 seed 비교로 확인)",
+    "→ 실패 유형별 전문가를 한 가중치 안에서 라우터가 고른다",
+    "이번에 안 한 이유: 구조가 바뀌면 공식 eval_smolvla.sh로 불러올 수 없고 학습 시간도 부족. 대신 W + P 동시 학습 진행 중 (RTX 6000)"]
+FY = TOP + 2 * (RH + 14)
+FH = 670 - 2 * (RH + 14)
+band_row(FY, FH, "향후 과제", CARD, line=LINE)
+FIG_H = FH - 40
+FIG_W = FIG_H * 596 / 422
+pic = s.shapes.add_picture(str(ASSETS / "moe_atomicvla_fig2b.png"), E(L + CW - 24 - FIG_W), E(FY + 20), height=E(FIG_H))
+pic.name = "AtomicVLA Fig. 2(b) (CC BY 4.0)"
+T(s, CX, FY, CWID - FIG_W - 40, FH,
+  [[("스킬별 전문가를 라우터가 고르는 MoE 행동 헤드", {"bold": True, "size": 26})]] + [[(t, {"color": INK2})] for t in fw]
+  + [[("그림: 스킬 라우터가 스킬 전문가 하나를 고르고, 공유 전문가(Share)와 합쳐 행동을 만든다", {"color": INK2})],
+     [("Zhang et al., AtomicVLA (CVPR 2026, arXiv:2603.07648) Fig. 2(b) · CC BY 4.0 · (b) 부분만 잘라 실음",
+       {"color": MUTED, "size": 20})]],
+  size=24, anchor=MSO_ANCHOR.MIDDLE, gap=8, name="향후 과제")
 
 # ---------------------------------------------------------------- 마무리
 ORDER = {sl.slide_id: k for k, sl in enumerate(prs.slides, start=1)}
